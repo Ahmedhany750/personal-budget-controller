@@ -1,9 +1,12 @@
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
+from threading import Thread
 from decimal import Decimal
 from pathlib import Path
 import sqlite3
 
 from kivy.app import App
+from kivy.clock import Clock
+from kivy.utils import platform
 from kivy.core.window import Window
 from kivy.graphics import Color, RoundedRectangle
 from kivy.metrics import dp
@@ -17,6 +20,7 @@ from kivy.uix.spinner import Spinner
 from kivy.uix.textinput import TextInput
 
 from ledger import Ledger, filter_history, piastres, summarize
+from sms_import import read_inbox
 
 INK = (.09, .16, .18, 1)
 MUTED = (.31, .40, .42, 1)
@@ -66,6 +70,12 @@ class BudgetApp(App):
         path = Path(self.user_data_dir)
         path.mkdir(parents=True, exist_ok=True)
         self.ledger = Ledger(path / "ledger.sqlite3")
+        self.sms_opt_in = path / "sms-enabled"
+        self.sms_running = False
+        self.sms_status = ""
+        if platform == "android":
+            Clock.schedule_interval(self.sync_sms, 30)
+            Clock.schedule_once(self.sync_sms, 1)
         self.month = date.today().replace(day=1)
         self.page = "Overview"
         self.history_query = ""
@@ -104,6 +114,11 @@ class BudgetApp(App):
         income, expenses = summarize(rows)
         spending = sum(expenses.values())
         if self.page == "Overview":
+            if platform == "android":
+                sms_label = "Disable SMS import" if self.sms_opt_in.exists() else "Enable SMS import"
+                content.add_widget(button(sms_label, self.toggle_sms))
+                if self.sms_status:
+                    content.add_widget(text(self.sms_status, color=MUTED))
             summary = card(content, TEAL)
             summary.add_widget(text("Total balance", color=WHITE))
             summary.add_widget(text(money(balance), 32, WHITE, 48))
@@ -148,12 +163,99 @@ class BudgetApp(App):
             nav.add_widget(button(page, lambda page=page: self.switch(page), TEAL if page == self.page else INK))
         root.add_widget(nav)
 
+    def toggle_sms(self):
+        if self.sms_opt_in.exists():
+            self.sms_opt_in.unlink()
+            self.sms_status = "SMS import disabled."
+            self.refresh()
+            return
+        from android.permissions import Permission, request_permissions
+
+        content = BoxLayout(orientation="vertical", padding=dp(10), spacing=dp(6))
+        message = Label(
+            text="Read the last 30 days of SMS to find payment alerts. "
+                 "Only recognized transactions are saved on this device.",
+            halign="left", valign="middle"
+        )
+        message.bind(size=lambda widget, size: setattr(widget, "text_size", size))
+        content.add_widget(message)
+        dialog = Popup(title="Import payment alerts?", content=content, size_hint=(.9, None), height=dp(205))
+
+        def enable():
+            dialog.dismiss()
+            request_permissions([Permission.READ_SMS], permission_result)
+
+        def permission_result(_, results):
+            def finish(_):
+                if all(results) and results:
+                    self.sms_opt_in.touch()
+                    self.sync_sms()
+                else:
+                    self.sms_status = "Android did not grant SMS access."
+                self.refresh()
+
+            Clock.schedule_once(finish)
+
+        content.add_widget(button("Allow SMS import", enable))
+        content.add_widget(button("Cancel", dialog.dismiss, INK))
+        dialog.open()
+
+    def on_pause(self):
+        return True
+
+    def on_resume(self):
+        if platform == "android":
+            self.sync_sms()
+
+    def sync_sms(self, *_):
+        if self.sms_running or not self.sms_opt_in.exists():
+            return
+        from android.permissions import Permission, check_permission
+
+        if not check_permission(Permission.READ_SMS):
+            self.sms_status = "SMS permission is unavailable."
+            self.refresh()
+            return
+        self.sms_running = True
+        since = int((datetime.now() - timedelta(days=30)).timestamp() * 1000)
+
+        def scan():
+            try:
+                rows = read_inbox(since)
+                Clock.schedule_once(lambda _: finish(rows))
+            except Exception:
+                Clock.schedule_once(lambda _: finish(None))
+
+        def finish(rows):
+            self.sms_running = False
+            if not self.sms_opt_in.exists():
+                return
+            count = 0
+            if rows is None:
+                self.sms_status = "Could not read SMS."
+            else:
+                try:
+                    count = self.ledger.import_sms(rows)
+                    if count:
+                        self.sms_status = f"Imported {count} payment alerts."
+                    elif not self.sms_status.startswith("Imported"):
+                        self.sms_status = "SMS import is on."
+                except sqlite3.Error:
+                    self.sms_status = "Could not save payment alerts."
+            if self.page == "Overview" or (rows and count > 0):
+                self.refresh()
+
+        Thread(target=scan, daemon=True).start()
+
     def show_rows(self, parent, rows, empty):
         if not rows:
             parent.add_widget(text(empty, color=MUTED))
         for row in rows:
             panel = card(parent)
             panel.add_widget(text(f"{row['date']}  /  {row['category']}", color=MUTED))
+            if row["sender"]:
+                received = datetime.fromtimestamp(row["received_ms"] / 1000).strftime("%Y-%m-%d %H:%M")
+                panel.add_widget(text(f"{row['sender']}  /  {received}", color=MUTED))
             panel.add_widget(button(f"{row['note']}  |  {money(row['amount'])}",
                                     lambda row=row: self.transaction_form(row), INK))
 

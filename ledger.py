@@ -25,13 +25,21 @@ class Ledger:
         with closing(sqlite3.connect(self.path)) as db, db:
             db.executescript("""
                 CREATE TABLE IF NOT EXISTS transactions (
-                    id INTEGER PRIMARY KEY,
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
                     date TEXT NOT NULL,
                     note TEXT NOT NULL,
                     category TEXT NOT NULL,
                     amount INTEGER NOT NULL CHECK (amount != 0)
                 );
                 CREATE INDEX IF NOT EXISTS transactions_date ON transactions(date);
+                CREATE TABLE IF NOT EXISTS sms_imports (
+                    sms_id INTEGER NOT NULL,
+                    received_ms INTEGER NOT NULL,
+                    sender TEXT NOT NULL,
+                    service TEXT NOT NULL,
+                    transaction_id INTEGER NOT NULL,
+                    PRIMARY KEY(sms_id, received_ms)
+                );
                 CREATE TABLE IF NOT EXISTS budgets (
                     month TEXT NOT NULL,
                     category TEXT NOT NULL,
@@ -59,6 +67,7 @@ class Ledger:
 
     def delete(self, entry_id):
         with closing(sqlite3.connect(self.path)) as db, db:
+            db.execute("UPDATE sms_imports SET transaction_id=-1 WHERE transaction_id=?", (entry_id,))
             db.execute("DELETE FROM transactions WHERE id=?", (entry_id,))
 
     def set_budget(self, month, category, limit_amount):
@@ -69,12 +78,35 @@ class Ledger:
                 (month, category, limit_amount),
             )
 
+    def import_sms(self, payments):
+        imported = 0
+        with closing(sqlite3.connect(self.path)) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            for sms_id, received_ms, payment in payments:
+                exists = db.execute(
+                    "SELECT 1 FROM sms_imports WHERE sms_id=? AND received_ms=?",
+                    (sms_id, received_ms),
+                ).fetchone()
+                if exists:
+                    continue
+                cursor = db.execute(
+                    "INSERT INTO transactions(date,note,category,amount) VALUES(?,?,?,?)",
+                    (payment.day, payment.service, "Other", payment.amount),
+                )
+                db.execute(
+                    "INSERT INTO sms_imports VALUES(?,?,?,?,?)",
+                    (sms_id, received_ms, payment.sender, payment.service, cursor.lastrowid),
+                )
+                imported += 1
+        return imported
+
     def snapshot(self, month):
         with closing(sqlite3.connect(self.path)) as db:
             db.row_factory = sqlite3.Row
             rows = list(db.execute(
-                """SELECT * FROM transactions WHERE substr(date,1,7)=?
-                   ORDER BY date DESC,id DESC""", (month,)
+                """SELECT t.*, s.sender, s.received_ms FROM transactions t
+                   LEFT JOIN sms_imports s ON s.transaction_id=t.id
+                   WHERE substr(t.date,1,7)=? ORDER BY t.date DESC,t.id DESC""", (month,)
             ))
             balance = db.execute("SELECT coalesce(sum(amount),0) FROM transactions").fetchone()[0]
             limits = list(db.execute(

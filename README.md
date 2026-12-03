@@ -36,3 +36,9 @@ See [the development log](DEVELOPMENT_LOG.md) for completed work and open checks
 
 On GitHub, open **Actions → Android debug APK → Run workflow**. A successful run uploads an APK artifact. This can be used to build without running Ubuntu on the development PC.
 - [YNAB Spending Breakdown](https://support.ynab.com/en_us/spending-breakdown-H1H7YxmD0) informed the ranked category report and transaction drill-down.
+
+## Android SMS import
+
+Opt in from Overview on Android. The app scans incoming SMS from the last 30 days on resume and every 30 seconds while open. Recognized alerts are added to the ledger with the sender, service, and received date and time. The current allowlist covers InstaPay, Vodafone Cash, CIB, NBE, Banque Misr, and QNB aliases. The parser accepts a single unambiguous EGP amount. Raw messages are neither saved nor logged. Review imported entries against your statements. Alerts from multiple senders for the same transfer may require manual reconciliation.
+
+Android restricts READ_SMS. The APK installer must allowlist it before the app can request it. Google Play distribution requires separate approval. Device verification of the importer is pending.
