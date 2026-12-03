@@ -22,7 +22,7 @@ jobs:
       - name: Install build tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y autoconf automake autopoint gettext libtool pkg-config zlib1g-dev libncurses-dev libtinfo6 cmake libffi-dev libltdl-dev libssl-dev unzip zip
+          sudo apt-get install -y patchelf autoconf automake autopoint gettext libtool pkg-config zlib1g-dev libncurses-dev libtinfo6 cmake libffi-dev libltdl-dev libssl-dev unzip zip
           python -m pip install buildozer==1.6.0 setuptools cython==0.29.34 arabic-reshaper==3.0.0 python-bidi==0.4.2
       - name: Test application logic
         run: python -m unittest discover -s tests -v
