@@ -31,3 +31,7 @@ On the phone, record EGP 100 in income, EGP 25.50 in Food expenses, and set a Fo
 
 See [the development log](DEVELOPMENT_LOG.md) for completed work and open checks.
 
+
+## Hosted Android build
+
+On GitHub, open **Actions → Android debug APK → Run workflow**. A successful run uploads an APK artifact. This can be used to build without running Ubuntu on the development PC.
