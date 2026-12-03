@@ -1,25 +1,40 @@
-"""Shared Kivy styling and cash-flow chart."""
+"""Visual primitives shared by dashboard, reports, and editor screens."""
 from decimal import Decimal
 
-from kivy.graphics import Color, RoundedRectangle
+from kivy.graphics import Color, Line, RoundedRectangle
+from kivy.graphics.texture import Texture
 from kivy.metrics import dp
+from kivy.uix.behaviors import ButtonBehavior
 from kivy.uix.boxlayout import BoxLayout
-from kivy.uix.button import Button
 from kivy.uix.label import Label
 from kivy.uix.widget import Widget
 
 LIGHT = dict(
-    ink=(.09, .16, .20, 1), muted=(.32, .41, .45, 1), paper=(.93, .95, .96, 1),
-    surface=(1, 1, 1, 1), accent=(.05, .36, .33, 1), negative=(.69, .21, .26, 1),
-    control=(.18, .26, .33, 1),
+    ink=(.09, .16, .20, 1), muted=(.34, .41, .45, 1), paper=(.94, .95, .93, 1),
+    surface=(1, 1, .99, 1), accent=(.09, .31, .28, 1), negative=(.67, .23, .30, 1),
+    control=(.88, .92, .88, 1), primary=(.80, .90, .59, 1), positive=(.09, .38, .30, 1),
+    grid=(.88, .90, .88, 1), hero_base=(.08, .22, .21, 1), hero_end=(.18, .37, .31, 1),
 )
 DARK = dict(
-    ink=(.90, .94, .96, 1), muted=(.67, .75, .80, 1), paper=(.07, .10, .13, 1),
-    surface=(.12, .16, .21, 1), accent=(.09, .38, .34, 1), negative=(.97, .53, .55, 1),
-    control=(.21, .27, .35, 1),
+    ink=(.94, .96, .94, 1), muted=(.67, .73, .72, 1), paper=(.07, .10, .11, 1),
+    surface=(.12, .16, .17, 1), accent=(.18, .40, .34, 1), negative=(1, .57, .62, 1),
+    control=(.18, .24, .25, 1), primary=(.80, .90, .59, 1), positive=(.68, .87, .64, 1),
+    grid=(.22, .28, .29, 1), hero_base=(.11, .23, .29, 1), hero_end=(.16, .36, .32, 1),
 )
 WHITE = (1, 1, 1, 1)
+DARK_INK = (.10, .18, .14, 1)
 palette = dict(LIGHT)
+CHART_COLORS = ((.29, .70, .57, 1), (.91, .52, .47, 1), (.60, .58, .87, 1),
+                (.81, .65, .35, 1), (.42, .65, .82, 1), (.58, .72, .35, 1))
+ICONS = {
+    "Overview": (((2, 9), (8, 14), (14, 9)), ((4, 10), (4, 3), (12, 3), (12, 10))),
+    "History": (((4, 14), (12, 14), (12, 2), (4, 2), (4, 14)), ((6, 10), (10, 10)), ((6, 6), (10, 6))),
+    "Budgets": (((2, 11), (14, 11), (14, 3), (2, 3), (2, 11)), ((10, 8), (14, 8)), ((3, 11), (11, 14))),
+    "Insights": (((3, 3), (3, 13)), ((3, 3), (14, 3)), ((6, 7), (9, 10), (11, 8), (14, 13))),
+    "income": (((8, 13), (8, 4)), ((4, 8), (8, 4), (12, 8))),
+    "expense": (((8, 3), (8, 12)), ((4, 8), (8, 12), (12, 8))),
+    "held": (((3, 8), (3, 3), (13, 3), (13, 8), (3, 8)), ((5, 8), (5, 11), (8, 14), (11, 11), (11, 8))),
+}
 
 
 def theme(dark):
@@ -30,35 +45,119 @@ def money(value):
     return f"EGP {Decimal(value).scaleb(-2):,.2f}"
 
 
-def text(value, size=15, color=None, height=28, wrap=False):
-    label = Label(text=value, font_size=dp(size), color=color or palette["ink"], halign="left",
-                  valign="middle", size_hint_y=None, height=dp(height), shorten=not wrap)
+def text(value, size=15, color=None, height=28, wrap=False, bold=False, align="left"):
+    label = Label(text=value, font_size=dp(size), color=color or palette["ink"], halign=align,
+                  valign="middle", size_hint_y=None, height=dp(height), shorten=not wrap, bold=bold)
     label.bind(size=lambda widget, size: setattr(widget, "text_size", size))
     return label
 
 
-def button(value, callback, color=None):
-    widget = Button(text=value, font_size=dp(14), background_normal="",
-                    background_color=color or palette["accent"], size_hint_y=None, height=dp(46))
-    widget.bind(on_release=lambda *_: callback())
+def surface(widget, color, radius=18, texture=None):
+    with widget.canvas.before:
+        shade = Color(*color)
+        background = RoundedRectangle(pos=widget.pos, size=widget.size, radius=[dp(radius)], texture=texture)
+    widget.bind(pos=lambda _, v: setattr(background, "pos", v),
+                size=lambda _, v: setattr(background, "size", v))
+    return shade
+
+
+class Action(ButtonBehavior, BoxLayout):
+    pass
+
+
+def button(value, callback, color=None, foreground=None):
+    widget = Action(size_hint_y=None, height=dp(46))
+    base = color or palette["primary"]
+    shade = surface(widget, base, 14)
+    widget.add_widget(text(value, 14, foreground or (DARK_INK if color is None else WHITE),
+                           46, bold=True, align="center"))
+    widget.bind(on_release=lambda *_: callback(),
+                state=lambda _, state: setattr(shade, "rgba", (*base[:3], .72 if state == "down" else base[3])))
     return widget
 
 
-def card(parent, color=None):
-    box = BoxLayout(orientation="vertical", size_hint_y=None, padding=dp(14), spacing=dp(4))
+def card(parent, color=None, gradient=False):
+    box = BoxLayout(orientation="vertical", size_hint_y=None, padding=dp(16), spacing=dp(4))
     box.bind(minimum_height=box.setter("height"))
-    with box.canvas.before:
-        Color(*(color or palette["surface"]))
-        background = RoundedRectangle(pos=box.pos, size=box.size, radius=[dp(15)])
-    box.bind(pos=lambda _, v: setattr(background, "pos", v),
-             size=lambda _, v: setattr(background, "size", v))
+    if gradient:
+        texture = Texture.create(size=(32, 1), colorfmt="rgb")
+        a, b = palette["hero_base"], palette["hero_end"]
+        texture.blit_buffer(bytes(round(255 * (x + (y - x) * step / 31))
+                                  for step in range(32) for x, y in zip(a[:3], b[:3])),
+                            colorfmt="rgb", bufferfmt="ubyte")
+        surface(box, WHITE, 22, texture)
+    else:
+        surface(box, color or palette["surface"])
     parent.add_widget(box)
     return box
 
 
+class Icon(Widget):
+    def __init__(self, name, color, **kwargs):
+        super().__init__(**kwargs)
+        self.name = name
+        self.color = color
+        self.bind(pos=self.draw, size=self.draw)
+        self.draw()
+
+    def draw(self, *_):
+        scale = dp(18) / 16
+        x = self.center_x - 8 * scale
+        y = self.center_y - 8 * scale
+        with self.canvas:
+            self.canvas.clear()
+            Color(*self.color)
+            for stroke in ICONS[self.name]:
+                points = [value for px, py in stroke for value in (x + px * scale, y + py * scale)]
+                Line(points=points, width=dp(1.15), cap="round", joint="round")
+
+
+def navigation(pages, current, on_page):
+    bar = BoxLayout(size_hint_y=None, height=dp(61), padding=dp(4), spacing=dp(4))
+    surface(bar, palette["surface"], 19)
+    for page in pages:
+        tab = Action(orientation="vertical", padding=(0, dp(4)))
+        active = page == current
+        color = DARK_INK if active else palette["muted"]
+        if active:
+            surface(tab, palette["primary"], 14)
+        tab.add_widget(Icon(page, color))
+        tab.add_widget(text(page, 11, color, 17, bold=active, align="center"))
+        tab.bind(on_release=lambda _, page=page: on_page(page))
+        bar.add_widget(tab)
+    return bar
+
+
+def transaction_row(row, callback):
+    color = palette["positive"] if row["amount"] > 0 else palette["negative"]
+    status = "held" if row["held"] else "income" if row["amount"] > 0 else "expense"
+    line = Action(size_hint_y=None, height=dp(66), padding=(dp(10), dp(7)), spacing=dp(10))
+    surface(line, palette["surface"], 14)
+    badge = BoxLayout(size_hint_x=None, width=dp(36), padding=(0, dp(7)))
+    icon = Icon(status, palette["ink"])
+    surface(icon, palette["control"], 10)
+    badge.add_widget(icon)
+    line.add_widget(badge)
+    names = BoxLayout(orientation="vertical")
+    names.add_widget(text(row["note"], 15, height=25, bold=True))
+    detail = "Held for others" if row["held"] else row["category"]
+    stamp = row["date"][5:]
+    if row["sender"]:
+        from datetime import datetime
+        stamp = datetime.fromtimestamp(row["received_ms"] / 1000).strftime("%m-%d %H:%M")
+        detail = f"{row['sender']} · {detail}"
+    names.add_widget(text(f"{detail} · {stamp}", 11, palette["muted"], 20))
+    line.add_widget(names)
+    amount = text(money(row["amount"]), 13, color, 50, align="right", bold=True)
+    amount.size_hint_x = .82
+    line.add_widget(amount)
+    line.bind(on_release=lambda *_: callback())
+    return line
+
+
 class FlowChart(Widget):
-    def __init__(self, buckets, **kwargs):
-        super().__init__(size_hint_y=None, height=dp(126), **kwargs)
+    def __init__(self, buckets, height=126, **kwargs):
+        super().__init__(size_hint_y=None, height=dp(height), **kwargs)
         self.buckets = buckets
         self.bind(pos=self.draw, size=self.draw)
         self.draw()
@@ -68,13 +167,39 @@ class FlowChart(Widget):
         width = self.width / max(len(self.buckets), 1)
         with self.canvas:
             self.canvas.clear()
+            Color(*palette["grid"])
+            for portion in (0, .33, .66, 1):
+                y = self.y + self.height * portion
+                Line(points=(self.x, y, self.right, y), width=dp(.6))
             for index, (_, income, expense) in enumerate(self.buckets):
                 left = self.x + width * index
-                for offset, value, color in (
-                    (.10, income, (.12, .64, .51, 1)), (.51, expense, (.89, .36, .43, 1))
-                ):
+                for offset, value, color in ((.14, income, CHART_COLORS[0]), (.52, expense, CHART_COLORS[1])):
                     if value:
                         Color(*color)
                         RoundedRectangle(pos=(left + offset * width, self.y),
-                                         size=(width * .36, self.height * value / maximum),
-                                         radius=[dp(3)])
+                                         size=(width * .28, self.height * value / maximum),
+                                         radius=[dp(4)])
+
+
+class SpendingRing(Widget):
+    def __init__(self, values, **kwargs):
+        super().__init__(size_hint_y=None, height=dp(110), **kwargs)
+        self.values = list(values)
+        self.bind(pos=self.draw, size=self.draw)
+        self.draw()
+
+    def draw(self, *_):
+        radius = max(dp(12), min(self.width, self.height) / 2 - dp(12))
+        start = 0
+        total = sum(self.values)
+        with self.canvas:
+            self.canvas.clear()
+            Color(*palette["grid"])
+            Line(circle=(self.center_x, self.center_y, radius), width=dp(5))
+            for i, value in enumerate(self.values):
+                arc = 360 * value / total
+                Color(*CHART_COLORS[i % len(CHART_COLORS)])
+                gap = min(2, arc / 4)
+                Line(circle=(self.center_x, self.center_y, radius, start + gap, start + arc - gap),
+                     width=dp(5), cap="round")
+                start += arc

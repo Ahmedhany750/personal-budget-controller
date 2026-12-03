@@ -14,3 +14,5 @@
 - Implemented opt-in Android SMS import with local sender and timestamp metadata. Six unit tests passed, including synthetic alert parsing and duplicate prevention. Android permission and real device flows remain unverified.
 - Version 0.4.0 adds reports, cash-flow charts, CSV export, held-money accounting, an available-money estimate, and light/dark themes.
 - Eight unit tests passed. A Windows smoke test checked all four report periods, CSV export, theme switching, and held-money labels. Android testing remains open.
+- Version 0.5.0 redesigns the original interface using the supplied finance references. It adds a gradient balance card, line icons, faster transaction scanning, report period tabs, and a spending ring.
+- Eight tests passed. Windows visual smoke checks exercised Overview, Insights, History, Budgets, and the transaction editor at 390 × 844. The two desktop preview images use synthetic data.
