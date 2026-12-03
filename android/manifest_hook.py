@@ -26,6 +26,6 @@ def patch_manifest(path):
     tree.write(path, encoding="utf-8", xml_declaration=True)
 
 
-def before_apk_assemble(toolchain):
-    path = Path(toolchain.ctx.bootstrap.dist_dir) / "src/main/AndroidManifest.xml"
+def before_apk_assemble(_toolchain):
+    path = Path("src/main/AndroidManifest.xml")
     patch_manifest(path)
