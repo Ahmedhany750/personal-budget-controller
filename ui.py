@@ -7,7 +7,9 @@ from kivy.metrics import dp
 from kivy.uix.behaviors import ButtonBehavior
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.label import Label
-from kivy.uix.spinner import Spinner, SpinnerOption
+from kivy.properties import StringProperty
+from kivy.uix.dropdown import DropDown
+from locale_ui import display, rtl, translate as tr
 from kivy.uix.textinput import TextInput
 from kivy.uix.widget import Widget
 
@@ -29,10 +31,19 @@ palette = dict(LIGHT)
 CHART_COLORS = ((.29, .70, .57, 1), (.91, .52, .47, 1), (.60, .58, .87, 1),
                 (.81, .65, .35, 1), (.42, .65, .82, 1), (.58, .72, .35, 1))
 ICONS = {
-    "Overview": (((2, 9), (8, 14), (14, 9)), ((4, 10), (4, 3), (12, 3), (12, 10))),
-    "History": (((4, 14), (12, 14), (12, 2), (4, 2), (4, 14)), ((6, 10), (10, 10)), ((6, 6), (10, 6))),
-    "Budgets": (((2, 11), (14, 11), (14, 3), (2, 3), (2, 11)), ((10, 8), (14, 8)), ((3, 11), (11, 14))),
-    "Insights": (((3, 3), (3, 13)), ((3, 3), (14, 3)), ((6, 7), (9, 10), (11, 8), (14, 13))),
+    "Overview": (((2, 3), (2, 9), (8, 14), (14, 9), (14, 3), (13, 2), (3, 2), (2, 3)),
+                 ((6, 2), (6, 6), (7, 7), (9, 7), (10, 6), (10, 2))),
+    "History": (((3, 2), (3, 14), (13, 14), (13, 2), (11, 3), (9, 2), (7, 3), (5, 2), (3, 2)),
+                ((6, 10), (10, 10)), ((6, 7), (10, 7))),
+    "language": (((8, 14), (11.5, 13), (14, 9), (14, 7), (11.5, 3), (8, 2), (4.5, 3), (2, 7),
+                  (2, 9), (4.5, 13), (8, 14)), ((2, 8), (14, 8)),
+                 ((8, 14), (5.5, 11), (5, 8), (5.5, 5), (8, 2)),
+                 ((8, 14), (10.5, 11), (11, 8), (10.5, 5), (8, 2))),
+    "Budgets": (((2, 4), (2, 12), (3, 13), (12, 13), (13, 12), (13, 10), (14, 9), (14, 4),
+                 (13, 3), (3, 3), (2, 4)), ((2, 10), (13, 10)),
+                ((14, 8), (11, 8), (10, 7), (11, 6), (14, 6))),
+    "Insights": (((2, 14), (2, 3), (3, 2), (14, 2)), ((5, 5), (5, 9)), ((8, 5), (8, 13)),
+                 ((11, 5), (11, 10)), ((14, 5), (14, 8))),
     "income": (((8, 13), (8, 4)), ((4, 8), (8, 4), (12, 8))),
     "expense": (((8, 3), (8, 12)), ((4, 8), (8, 12), (12, 8))),
     "voice": (((6, 7), (6, 12), (8, 14), (10, 12), (10, 7), (8, 5), (6, 7)),
@@ -46,13 +57,25 @@ def theme(dark):
 
 
 def money(value):
-    return f"EGP {Decimal(value).scaleb(-2):,.2f}"
+    number = f"{Decimal(value).scaleb(-2):,.2f}"
+    if rtl():
+        return f"{number} جنيه"
+    if tr("Month") == "Mois":
+        return number.replace(",", "\u202f").replace(".", ",") + " EGP"
+    return f"EGP {number}"
 
 
-def text(value, size=15, color=None, height=28, wrap=False, bold=False, align="left"):
-    label = Label(text=value, font_size=dp(size), color=color or palette["ink"], halign=align,
+def show_text(label, value, translate=True):
+    rendered, font = display(tr(value) if translate else value)
+    label.font_name = font or "Roboto"
+    label.text = rendered
+
+
+def text(value, size=15, color=None, height=28, wrap=False, bold=False, align=None, translate=True):
+    label = Label(font_size=dp(size), color=color or palette["ink"], halign=align or ("right" if rtl() else "left"),
                   valign="middle", size_hint_y=None, height=dp(height), shorten=not wrap, bold=bold)
     label.bind(size=lambda widget, size: setattr(widget, "text_size", size))
+    show_text(label, value, translate)
     return label
 
 
@@ -117,33 +140,62 @@ class Icon(Widget):
 
 
 def input_field(**kwargs):
+    if "hint_text" in kwargs:
+        kwargs["hint_text"], hint_font = display(tr(kwargs["hint_text"]))
+    else:
+        hint_font = None
     field = TextInput(
         background_normal="", background_active="", background_color=(0, 0, 0, 0),
         foreground_color=palette["ink"], hint_text_color=palette["muted"],
         cursor_color=palette["positive"], padding=(dp(12), dp(11)),
         font_size=dp(15), **kwargs
     )
+    def input_font(_, value):
+        _, font = display(value)
+        field.font_name = font or hint_font or "Roboto"
+
+    field.bind(text=input_font)
+    input_font(field, field.text)
+    if rtl():
+        field.halign = "right"
     shade = surface(field, palette["control"], 12)
     field.bind(focus=lambda _, active: setattr(shade, "rgba", palette["surface"] if active else palette["control"]))
     return field
 
 
-class SelectOption(SpinnerOption):
-    def __init__(self, **kwargs):
+class Select(Action):
+    text = StringProperty("")
+
+    def __init__(self, value, values, **kwargs):
         super().__init__(**kwargs)
-        self.background_normal = self.background_down = ""
-        self.background_color = palette["surface"]
-        self.color = palette["ink"]
-        self.height = dp(45)
+        self.text = value
+        surface(self, palette["control"], 12)
+        self.label = text(value, 14, height=44, align="center")
+        self.add_widget(self.label)
+        self.bind(text=lambda _, value: show_text(self.label, value))
+        self.dropdown = DropDown()
+        for value in values:
+            self.dropdown.add_widget(button(value, lambda value=value: self.dropdown.select(value),
+                                            palette["surface"], palette["ink"]))
+        self.dropdown.bind(on_select=lambda _, value: setattr(self, "text", value))
+        self.bind(on_release=lambda *_: self.dropdown.open(self))
 
 
-def select(**kwargs):
-    widget = Spinner(
-        background_normal="", background_down="", background_color=(0, 0, 0, 0),
-        color=palette["ink"], option_cls=SelectOption, font_size=dp(14), **kwargs
-    )
+def select(text, values, **kwargs):
+    return Select(text, values, **kwargs)
+
+
+def language_button(callback):
+    widget = Action(size_hint_x=None, width=dp(44), size_hint_y=None, height=dp(46))
     surface(widget, palette["control"], 12)
+    widget.add_widget(Icon("language", palette["ink"]))
+    widget.bind(on_release=lambda *_: callback())
     return widget
+
+
+def arrange(container, *widgets):
+    for widget in reversed(widgets) if rtl() else widgets:
+        container.add_widget(widget)
 
 
 def voice_button(callback):
@@ -158,7 +210,7 @@ def voice_button(callback):
 def navigation(pages, current, on_page):
     bar = BoxLayout(size_hint_y=None, height=dp(61), padding=dp(4), spacing=dp(4))
     surface(bar, palette["surface"], 19)
-    for page in pages:
+    for page in reversed(pages) if rtl() else pages:
         tab = Action(orientation="vertical", padding=(0, dp(4)))
         active = page == current
         color = DARK_INK if active else palette["muted"]
@@ -180,20 +232,18 @@ def transaction_row(row, callback):
     icon = Icon(status, palette["ink"])
     surface(icon, palette["control"], 10)
     badge.add_widget(icon)
-    line.add_widget(badge)
     names = BoxLayout(orientation="vertical")
-    names.add_widget(text(row["note"], 15, height=25, bold=True))
-    detail = "Held for others" if row["held"] else row["category"]
+    names.add_widget(text(row["note"], 15, height=25, bold=True, translate=False))
+    detail = tr("Held for others" if row["held"] else row["category"])
     stamp = row["date"][5:]
     if row["sender"]:
         from datetime import datetime
         stamp = datetime.fromtimestamp(row["received_ms"] / 1000).strftime("%m-%d %H:%M")
         detail = f"{row['sender']} · {detail}"
     names.add_widget(text(f"{detail} · {stamp}", 11, palette["muted"], 20))
-    line.add_widget(names)
     amount = text(money(row["amount"]), 13, color, 50, align="right", bold=True)
     amount.size_hint_x = .82
-    line.add_widget(amount)
+    arrange(line, badge, names, amount)
     line.bind(on_release=lambda *_: callback())
     return line
 

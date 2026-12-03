@@ -52,3 +52,9 @@ Mark funds you manage for someone else as Held for someone else. They remain in 
 ## Voice entry on Android
 
 In a new transaction, choose English, Egyptian Arabic, or French, then tap **Speak transaction**. Review the draft and complete any missing fields before saving. The app can infer direction, numeric EGP amounts, and supported dates from clear phrases. It uses Android's speech activity and requests offline recognition where available. The installed speech provider may process audio online. The app saves only the transaction fields you confirm.
+
+## App language and identity
+
+Use the globe in the header to switch between English, Egyptian Arabic, and French. The language applies to screens, forms, report captions, filters, and CSV column headings. Arabic uses a mirrored layout and an embedded Noto Sans Arabic font. Language switching keeps existing transactions and notes intact. The app uses the selected language as the initial choice for Android voice entry.
+
+The custom launcher mark combines a lime trend line and ledger bars on a deep teal background. The icon appears in the app header and in Buildozer launcher assets. The font license is included in assets/OFL.txt.

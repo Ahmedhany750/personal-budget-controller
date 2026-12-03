@@ -18,3 +18,6 @@
 - Eight tests passed. Windows visual smoke checks exercised Overview, Insights, History, Budgets, and the transaction editor at 390 × 844. The two desktop preview images use synthetic data.
 - Version 0.6.0 enables multisampling, updates form and filter styling in both themes, and adds draft voice entry for English, Egyptian Arabic and French.
 - Twelve unit tests passed. Windows editor smoke check passed, and previews were rendered at twice the original resolution. The Android speech activity still needs physical-device verification.
+- Version 0.7.0 adds a persistent English, Egyptian Arabic, and French language selector, localized CSV labels, and a right-to-left Arabic layout.
+- Replaced the launcher mark and updated navigation symbols using the supplied line-icon reference.
+- Fourteen tests passed. A Windows preview verified Arabic, French, the language picker, and the translated transaction editor. Android installation and voice verification remain open.

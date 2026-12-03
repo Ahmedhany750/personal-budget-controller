@@ -4,19 +4,20 @@ from decimal import Decimal
 from io import StringIO
 from pathlib import Path
 from datetime import datetime
+from locale_ui import translate as tr
 
 
 def transaction_csv(rows):
     stream = StringIO(newline="")
     writer = csv.writer(stream)
-    writer.writerow(["Date", "Description", "Category", "Amount (EGP)", "Ownership", "SMS sender", "SMS received"])
+    writer.writerow([tr(label) for label in ("Date", "Description", "Category", "Amount (EGP)", "Ownership", "SMS sender", "SMS received")])
     for row in rows:
-        fields = [row["note"], row["category"], row["sender"] or ""]
+        fields = [row["note"], tr(row["category"]), row["sender"] or ""]
         safe = [("'" + value) if value.lstrip().startswith(("=", "+", "-", "@")) else value for value in fields]
         received = datetime.fromtimestamp(row["received_ms"] / 1000).isoformat(timespec="seconds") if row["received_ms"] is not None else ""
         writer.writerow([
             row["date"], safe[0], safe[1], f"{Decimal(row['amount']).scaleb(-2):.2f}",
-            "Held for others" if row["held"] else "Personal", safe[2], received,
+            tr("Held for others" if row["held"] else "Personal"), safe[2], received,
         ])
     return stream.getvalue().encode("utf-8-sig")
 

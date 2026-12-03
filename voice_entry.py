@@ -5,6 +5,7 @@ from decimal import Decimal
 import re
 
 from ledger import piastres
+from locale_ui import translate as tr
 
 
 @dataclass(frozen=True)
@@ -82,7 +83,7 @@ def dictate(language, callback):
     intent.putExtra(recognizer.EXTRA_LANGUAGE_MODEL, recognizer.LANGUAGE_MODEL_FREE_FORM)
     intent.putExtra(recognizer.EXTRA_PREFER_OFFLINE, True)
     intent.putExtra(recognizer.EXTRA_LANGUAGE, LANGUAGES[language])
-    intent.putExtra(recognizer.EXTRA_PROMPT, "Say an amount and description")
+    intent.putExtra(recognizer.EXTRA_PROMPT, tr("Say an amount and description"))
 
     def result(code, status, response):
         if code != request_code:

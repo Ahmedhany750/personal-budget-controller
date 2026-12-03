@@ -1,0 +1,146 @@
+Personal Budget Controller|Contrôleur du budget personnel|إدارة الميزانية الشخصية
+Overview|Vue d’ensemble|نظرة عامة
+History|Historique|المعاملات
+Budgets|Budgets|الميزانيات
+Insights|Analyses|التحليلات
+Light|Clair|فاتح
+Dark|Sombre|داكن
+Language|Langue|اللغة
+Personal balance|Solde personnel|رصيدك الشخصي
+Held for others|Fonds détenus pour autrui|فلوس للغير
+Held for someone else|Détenu pour quelqu’un d’autre|فلوس تخص حد تاني
+Personal|Personnel|شخصي
+Income|Revenus|دخل
+Expenses|Dépenses|المصاريف
+Expense|Dépense|مصروف
+Monthly cash flow|Flux de trésorerie mensuel|حركة الفلوس الشهرية
+Net|Net|الصافي
+Recent activity|Activité récente|آخر المعاملات
+No transactions this month.|Aucune transaction ce mois-ci.|مفيش معاملات الشهر ده.
++ Add transaction|+ Ajouter une transaction|إضافة معاملة
+Enable SMS import|Activer l’importation SMS|تشغيل استيراد الرسائل
+Disable SMS import|Désactiver l’importation SMS|إيقاف استيراد الرسائل
+SMS import disabled.|Importation SMS désactivée.|استيراد الرسائل متوقف.
+SMS import is on.|Importation SMS activée.|استيراد الرسائل شغال.
+SMS permission is unavailable.|L’autorisation SMS est indisponible.|صلاحية الرسايل مش متاحة.
+Android did not grant SMS access.|Android n’a pas autorisé l’accès aux SMS.|أندرويد ما سمحش بالوصول للرسايل.
+Could not read SMS.|Impossible de lire les SMS.|ما قدرناش نقرا الرسايل.
+Could not save payment alerts.|Impossible d’enregistrer les alertes de paiement.|ما قدرناش نحفظ إشعارات الدفع.
+Imported {count} payment alerts.|{count} alertes de paiement importées.|تم استيراد {count} إشعار دفع.
+Import payment alerts?|Importer les alertes de paiement ?|تستورد إشعارات الدفع؟
+Read the last 30 days of SMS to find payment alerts. Only recognized transactions are saved on this device.|Consulte les SMS des 30 derniers jours pour repérer les paiements. Seules les transactions reconnues restent sur cet appareil.|هنقرا رسايل آخر ٣٠ يوم علشان نلاقي إشعارات الدفع. المعاملات اللي بنتعرف عليها بتتحفظ على الجهاز ده بس.
+Allow SMS import|Autoriser l’importation SMS|السماح باستيراد الرسايل
+Cancel|Annuler|إلغاء
+Save|Enregistrer|حفظ
+Set category budget|Définir un budget par catégorie|حدد ميزانية لفئة
+No budgets for this month.|Aucun budget ce mois-ci.|مفيش ميزانيات للشهر ده.
+Budgeted categories|Catégories budgétées|الفئات اللي ليها ميزانية
+{spent} of {limit}|{spent} sur {limit}|{spent} من {limit}
+{spent} spent of {limit}|{spent} dépensés sur {limit}|اتصرف {spent} من {limit}
+{amount} remaining|{amount} restants|فاضل {amount}
+{amount} over budget|Dépassement de {amount}|تجاوز الميزانية بـ {amount}
+Search description, category, or date|Rechercher une description, catégorie ou date|دور بالوصف أو الفئة أو التاريخ
+All categories|Toutes les catégories|كل الفئات
+All types|Tous les types|كل الأنواع
+Transactions ({count})|Transactions ({count})|المعاملات ({count})
+No matching transactions.|Aucune transaction correspondante.|مفيش معاملات مطابقة.
+Estimated free money|Argent disponible estimé|الفلوس المتاحة تقديريًا
+Remaining budgets|Budgets restants|المتبقي من الميزانيات
+Other bills and reserve gap|Autres factures et réserve à compléter|باقي الفواتير وناقص الاحتياطي
+Add unpaid bills and the amount still needed for your emergency savings before using this estimate.|Ajoutez les factures impayées et le montant manquant pour votre épargne de précaution avant d’utiliser cette estimation.|ضيف الفواتير اللي لسه ما اتدفعتش والمبلغ الناقص من احتياطي الطوارئ قبل ما تعتمد على التقدير.
+Suggestions only. Consider high-interest debt first. For money you won't need soon, research diversified investments, their fees, and their risks.|Suggestions uniquement. Pensez d’abord aux dettes à taux élevé. Pour l’argent dont vous n’aurez pas besoin bientôt, renseignez-vous sur la diversification, les frais et les risques.|اقتراحات بس. فكر الأول في الديون اللي عليها فايدة عالية. ولو الفلوس مش هتحتاجها قريب، ابحث عن استثمارات متنوعة ورسومها ومخاطرها.
+Suggestions only. Prioritize bills and emergency savings. Review the estimate when income or expenses change.|Suggestions uniquement. Donnez la priorité aux factures et à l’épargne de précaution. Recalculez si vos revenus ou dépenses changent.|اقتراحات بس. خلي الأولوية للفواتير واحتياطي الطوارئ. راجع التقدير لو دخلك أو مصاريفك اتغيروا.
+Review bills and reserves|Revoir factures et réserves|راجع الفواتير والاحتياطي
+Free money estimates|Estimation de l’argent disponible|تقدير الفلوس المتاحة
+Unpaid bills outside your budgets (EGP)|Factures impayées hors budget (EGP)|فواتير لسه ما اتدفعتش خارج الميزانية (جنيه)
+Still needed for emergency savings (EGP)|Montant manquant pour l’épargne de précaution (EGP)|الناقص من احتياطي الطوارئ (جنيه)
+Day|Jour|يوم
+Week|Semaine|أسبوع
+Month|Mois|شهر
+Year|Année|سنة
+Cash flow|Flux de trésorerie|حركة الفلوس
+Income and expenses|Revenus et dépenses|الدخل والمصاريف
+Green: income   Coral: expenses|Vert : revenus · Corail : dépenses|أخضر: دخل · مرجاني: مصاريف
+No personal cash flow for this period.|Aucun flux personnel sur cette période.|مفيش حركة فلوس شخصية في الفترة دي.
+Export this period as CSV|Exporter cette période en CSV|صدّر الفترة دي بصيغة CSV
+Compared with the previous month|Par rapport au mois précédent|مقارنة بالشهر اللي فات
+{amount} more spent|{amount} dépensés en plus|اتصرف {amount} زيادة
+{amount} less spent|{amount} dépensés en moins|اتصرف {amount} أقل
+Spending is unchanged|Dépenses inchangées|المصاريف ما اتغيرتش
+Spending by category|Dépenses par catégorie|المصاريف حسب الفئة
+No personal expenses recorded.|Aucune dépense personnelle enregistrée.|مفيش مصاريف شخصية متسجلة.
+View transactions|Voir les transactions|شوف المعاملات
+CSV saved in {path}|CSV enregistré dans {path}|تم حفظ ملف CSV في {path}
+CSV saved.|Fichier CSV enregistré.|ملف CSV اتحفظ.
+CSV export cancelled.|Export CSV annulé.|تصدير CSV اتلغى.
+Could not save CSV.|Impossible d’enregistrer le CSV.|ما قدرناش نحفظ ملف CSV.
+Could not open the file picker.|Impossible d’ouvrir le sélecteur de fichiers.|ما قدرناش نفتح اختيار الملفات.
+Could not save.|Impossible d’enregistrer.|ما قدرناش نحفظ.
+Delete this transaction?|Supprimer cette transaction ?|تمسح المعاملة دي؟
+Keep transaction|Conserver la transaction|خلي المعاملة
+Delete transaction|Supprimer la transaction|امسح المعاملة
+Edit transaction|Modifier la transaction|تعديل المعاملة
+New transaction|Nouvelle transaction|معاملة جديدة
+Type|Type|النوع
+Description|Description|الوصف
+Category|Catégorie|الفئة
+Date|Date|التاريخ
+Date (YYYY-MM-DD)|Date (AAAA-MM-JJ)|التاريخ (سنة-شهر-يوم)
+Amount in EGP|Montant en EGP|المبلغ بالجنيه
+Amount (EGP)|Montant (EGP)|المبلغ (جنيه)
+Ownership|Titulaire des fonds|الفلوس تخص مين
+SMS sender|Expéditeur du SMS|مرسل الرسالة
+SMS received|SMS reçu le|وقت استلام الرسالة
+Monthly category budget|Budget mensuel par catégorie|ميزانية شهرية للفئة
+Limit in EGP|Plafond en EGP|الحد بالجنيه
+Speak transaction|Dicter une transaction|سجل معاملة بصوتك
+Android speech services may process audio online.|Le service vocal Android peut traiter l’audio en ligne.|خدمة الصوت في أندرويد ممكن تعالج التسجيل أونلاين.
+Waiting for speech…|En attente de votre voix…|مستني كلامك…
+Review the draft before saving.|Vérifiez le brouillon avant de l’enregistrer.|راجع البيانات قبل الحفظ.
+Voice entry cancelled.|Saisie vocale annulée.|الإدخال بالصوت اتلغى.
+No speech detected. Try again.|Aucune voix détectée. Réessayez.|ما سمعناش كلام. جرّب تاني.
+Speech recognition is unavailable on this device.|La reconnaissance vocale est indisponible sur cet appareil.|التعرف على الصوت مش متاح على الجهاز ده.
+Say an amount and description|Dites un montant et une description|قول المبلغ ووصف المعاملة
+Enter a positive EGP amount.|Saisissez un montant positif en EGP.|اكتب مبلغ أكبر من صفر بالجنيه.
+Enter a valid EGP amount.|Saisissez un montant valide en EGP.|اكتب مبلغ صحيح بالجنيه.
+Use at most two decimal places.|Utilisez au maximum deux décimales.|استخدم رقمين بعد العلامة بالكتير.
+Enter a description, category, and amount.|Saisissez une description, une catégorie et un montant.|اكتب وصف وفئة ومبلغ.
+Enter a date as YYYY-MM-DD.|Saisissez la date au format AAAA-MM-JJ.|اكتب التاريخ بالشكل سنة-شهر-يوم.
+Food|Alimentation|أكل وشرب
+Transport|Transport|مواصلات
+Housing|Logement|سكن
+Bills|Factures|فواتير
+Health|Santé|صحة
+Shopping|Achats|تسوّق
+Salary|Salaire|مرتب
+Other|Autre|أخرى
+January|janvier|يناير
+February|février|فبراير
+March|mars|مارس
+April|avril|أبريل
+May|mai|مايو
+June|juin|يونيو
+July|juillet|يوليو
+August|août|أغسطس
+September|septembre|سبتمبر
+October|octobre|أكتوبر
+November|novembre|نوفمبر
+December|décembre|ديسمبر
+Jan|janv.|ينا
+Feb|févr.|فبر
+Mar|mars|مار
+Apr|avr.|أبر
+Jun|juin|يون
+Jul|juil.|يول
+Aug|août|أغس
+Sep|sept.|سبت
+Oct|oct.|أكت
+Nov|nov.|نوف
+Dec|déc.|ديس
+Mon|lun.|اتنين
+Tue|mar.|تلات
+Wed|mer.|أربع
+Thu|jeu.|خميس
+Fri|ven.|جمعة
+Sat|sam.|سبت
+Sun|dim.|حد
