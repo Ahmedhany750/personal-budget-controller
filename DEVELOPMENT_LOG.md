@@ -7,3 +7,5 @@
 - Added a Buildozer debug APK configuration and documented desktop and Android setup.
 - Android build and physical-device testing for the Kivy project are open. The earlier Kotlin preview was installed on a phone.
 
+- Two SQLite unit tests passed. A Windows Kivy smoke test opened the transaction form, history, and budget form.
+- Git was initialized locally. The GitHub CLI is installed and requires account sign-in before publishing or running the hosted build.
