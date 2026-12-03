@@ -14,7 +14,7 @@ android.api = 35
 android.permissions = READ_SMS,RECEIVE_SMS,POST_NOTIFICATIONS
 android.add_src = android/src
 android.extra_manifest_application_arguments = android/receiver.xml
-android.minapi = 24
+android.minapi = 26
 android.archs = arm64-v8a
 android.debug_artifact = apk
 

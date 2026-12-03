@@ -17,7 +17,7 @@ Activate the environment before the last three commands, or use `.venv\Scripts\p
 
 ## Android build and installation
 
-Use Ubuntu or Ubuntu on WSL2 and keep the Git checkout on the Linux filesystem. Follow the [Buildozer installation guide](https://github.com/kivy/buildozer/blob/master/docs/source/installation.rst) for OpenJDK and Linux dependencies. Run `buildozer -v android debug`. Buildozer provisions the Android SDK and NDK and places the APK in `bin/`. Copy the debug APK to an Android device with API 24 or newer and an ARM64 processor.
+Use Ubuntu or Ubuntu on WSL2 and keep the Git checkout on the Linux filesystem. Follow the [Buildozer installation guide](https://github.com/kivy/buildozer/blob/master/docs/source/installation.rst) for OpenJDK and Linux dependencies. Run `buildozer -v android debug`. Buildozer provisions the Android SDK and NDK and places the APK in `bin/`. Copy the debug APK to an Android device with API 26 or newer and an ARM64 processor.
 
 On the phone, record EGP 100 in income, EGP 25.50 in Food expenses, and set a Food budget of EGP 50 for the same month. Expect a balance of EGP 74.50 and EGP 24.50 remaining in the budget. Reopen the app and confirm both entries persist.
 
