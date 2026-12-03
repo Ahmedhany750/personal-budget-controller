@@ -47,8 +47,11 @@ class Ledger:
                     PRIMARY KEY(month, category)
                 );
             """)
+            columns = {column[1] for column in db.execute("PRAGMA table_info(transactions)")}
+            if "held" not in columns:
+                db.execute("ALTER TABLE transactions ADD COLUMN held INTEGER NOT NULL DEFAULT 0 CHECK (held IN (0,1))")
 
-    def save(self, day, note, category, amount, entry_id=None):
+    def save(self, day, note, category, amount, entry_id=None, held=False):
         day = date.fromisoformat(day.strip()).isoformat()
         note = note.strip()
         if not note or not category or not amount:
@@ -56,13 +59,13 @@ class Ledger:
         with closing(sqlite3.connect(self.path)) as db, db:
             if entry_id is None:
                 db.execute(
-                    "INSERT INTO transactions(date,note,category,amount) VALUES(?,?,?,?)",
-                    (day, note, category, amount),
+                    "INSERT INTO transactions(date,note,category,amount,held) VALUES(?,?,?,?,?)",
+                    (day, note, category, amount, int(held)),
                 )
             else:
                 db.execute(
-                    "UPDATE transactions SET date=?,note=?,category=?,amount=? WHERE id=?",
-                    (day, note, category, amount, entry_id),
+                    "UPDATE transactions SET date=?,note=?,category=?,amount=?,held=? WHERE id=?",
+                    (day, note, category, amount, int(held), entry_id),
                 )
 
     def delete(self, entry_id):
@@ -108,7 +111,7 @@ class Ledger:
                    LEFT JOIN sms_imports s ON s.transaction_id=t.id
                    WHERE substr(t.date,1,7)=? ORDER BY t.date DESC,t.id DESC""", (month,)
             ))
-            balance = db.execute("SELECT coalesce(sum(amount),0) FROM transactions").fetchone()[0]
+            balance = db.execute("SELECT coalesce(sum(amount),0) FROM transactions WHERE held=0").fetchone()[0]
             limits = list(db.execute(
                 "SELECT category,limit_amount FROM budgets WHERE month=? ORDER BY category", (month,)
             ))
@@ -116,10 +119,31 @@ class Ledger:
 
 
 
+    def rows_between(self, first, last):
+        with closing(sqlite3.connect(self.path)) as db:
+            db.row_factory = sqlite3.Row
+            return list(db.execute(
+                """SELECT t.*, s.sender, s.received_ms FROM transactions t
+                   LEFT JOIN sms_imports s ON s.transaction_id=t.id
+                   WHERE t.date BETWEEN ? AND ? ORDER BY t.date DESC,t.id DESC""",
+                (first.isoformat(), last.isoformat()),
+            ))
+
+    def balances(self, through):
+        with closing(sqlite3.connect(self.path)) as db:
+            return tuple(db.execute(
+                """SELECT coalesce(sum(CASE WHEN held=0 THEN amount END),0),
+                          coalesce(sum(CASE WHEN held=1 THEN amount END),0)
+                   FROM transactions WHERE date <= ?""", (through.isoformat(),)
+            ).fetchone())
+
+
 def summarize(rows):
     income = 0
     expenses = defaultdict(int)
     for row in rows:
+        if "held" in row.keys() and row["held"]:
+            continue
         if row["amount"] > 0:
             income += row["amount"]
         else:

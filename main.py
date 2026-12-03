@@ -3,12 +3,12 @@ from threading import Thread
 from decimal import Decimal
 from pathlib import Path
 import sqlite3
+import json
 
 from kivy.app import App
 from kivy.clock import Clock
 from kivy.utils import platform
 from kivy.core.window import Window
-from kivy.graphics import Color, RoundedRectangle
 from kivy.metrics import dp
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.button import Button
@@ -21,54 +21,27 @@ from kivy.uix.textinput import TextInput
 
 from ledger import Ledger, filter_history, piastres, summarize
 from sms_import import read_inbox
+from csv_export import save_android, save_desktop, transaction_csv
+from reports import available_money, chart_buckets, period_bounds
+from ui import FlowChart, WHITE, button, card, money, palette, text, theme
 
-INK = (.09, .16, .18, 1)
-MUTED = (.31, .40, .42, 1)
-TEAL = (.07, .36, .32, 1)
-PAPER = (.94, .96, .95, 1)
-WHITE = (1, 1, 1, 1)
-RED = (.65, .19, .19, 1)
 CATEGORIES = ("Food", "Transport", "Housing", "Bills", "Health", "Shopping", "Salary", "Other")
-
-
-def money(value):
-    return f"EGP {Decimal(value).scaleb(-2):,.2f}"
-
-
-def text(value, size=15, color=INK, height=28):
-    label = Label(text=value, font_size=dp(size), color=color, halign="left",
-                  valign="middle", size_hint_y=None, height=dp(height), shorten=True)
-    label.bind(size=lambda widget, size: setattr(widget, "text_size", size))
-    return label
-
-
-def button(value, callback, color=TEAL):
-    widget = Button(text=value, font_size=dp(15), background_normal="",
-                    background_color=color, size_hint_y=None, height=dp(48))
-    widget.bind(on_release=lambda *_: callback())
-    return widget
-
-
-def card(parent, color=WHITE):
-    box = BoxLayout(orientation="vertical", size_hint_y=None, padding=dp(14), spacing=dp(4))
-    box.bind(minimum_height=box.setter("height"))
-    with box.canvas.before:
-        Color(*color)
-        background = RoundedRectangle(pos=box.pos, size=box.size, radius=[dp(14)])
-    box.bind(pos=lambda _, v: setattr(background, "pos", v),
-             size=lambda _, v: setattr(background, "size", v))
-    parent.add_widget(box)
-    return box
+PERIODS = ("Day", "Week", "Month", "Year")
 
 
 class BudgetApp(App):
     title = "Personal Budget Controller"
 
     def build(self):
-        Window.clearcolor = PAPER
         Window.softinput_mode = "below_target"
         path = Path(self.user_data_dir)
         path.mkdir(parents=True, exist_ok=True)
+        self.settings = path / "preferences.json"
+        try:
+            self.prefs = json.loads(self.settings.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            self.prefs = {}
+        self.apply_theme()
         self.ledger = Ledger(path / "ledger.sqlite3")
         self.sms_opt_in = path / "sms-enabled"
         self.sms_running = False
@@ -78,18 +51,57 @@ class BudgetApp(App):
             Clock.schedule_once(self.sync_sms, 1)
         self.month = date.today().replace(day=1)
         self.page = "Overview"
+        self.period = "Month"
+        self.anchor = date.today()
+        self.export_status = ""
+        self.export_pending = False
         self.history_query = ""
+        self.history_range = None
         self.history_category = "All categories"
         self.history_type = "All types"
         self.root_box = BoxLayout(orientation="vertical", padding=dp(14), spacing=dp(8))
         self.refresh()
         return self.root_box
 
-    def switch(self, page):
+    def apply_theme(self):
+        theme(self.prefs.get("dark", False))
+        Window.clearcolor = palette["paper"]
+
+    def update_preferences(self, **changes):
+        prefs = {**self.prefs, **changes}
+        temporary = self.settings.with_suffix(".tmp")
+        temporary.write_text(json.dumps(prefs), encoding="utf-8")
+        temporary.replace(self.settings)
+        self.prefs = prefs
+
+    def toggle_theme(self):
+        self.update_preferences(dark=not self.prefs.get("dark", False))
+        self.apply_theme()
+        self.refresh()
+
+    def set_period(self, selector, period):
+        self.period = period
+        self.export_status = ""
+        self.refresh()
+
+    def switch(self, page, history_range=None):
+        self.history_range = history_range
+        if page == "Insights" and self.page != "Insights" and self.month != self.anchor.replace(day=1):
+            self.anchor = self.month
         self.page = page
         self.refresh()
 
     def move_month(self, step):
+        if self.page == "Insights":
+            first, last = period_bounds(self.anchor, self.period)
+            ordinal = first.toordinal() - 1 if step < 0 else last.toordinal() + 1
+            if 1 <= ordinal <= date.max.toordinal():
+                self.anchor = date.fromordinal(ordinal)
+                self.month = self.anchor.replace(day=1)
+                self.export_status = ""
+            self.refresh()
+            return
+        self.history_range = None
         number = self.month.year * 12 + self.month.month - 1 + step
         year, month = divmod(number, 12)
         if 1 <= year <= 9999:
@@ -99,18 +111,43 @@ class BudgetApp(App):
     def refresh(self):
         root = self.root_box
         root.clear_widgets()
-        root.add_widget(text("Personal Budget Controller", 22, height=42))
+        heading = BoxLayout(size_hint_y=None, height=dp(46), spacing=dp(8))
+        heading.add_widget(text("Personal Budget Controller", 21, height=46))
+        toggle = button("Light" if self.prefs.get("dark", False) else "Dark", self.toggle_theme,
+                        palette["control"])
+        toggle.size_hint_x = None
+        toggle.width = dp(62)
+        heading.add_widget(toggle)
+        root.add_widget(heading)
         months = BoxLayout(size_hint_y=None, height=dp(48), spacing=dp(8))
-        months.add_widget(button("<", lambda: self.move_month(-1)))
-        months.add_widget(text(self.month.strftime("%B %Y"), height=48))
-        months.add_widget(button(">", lambda: self.move_month(1)))
+        previous = button("<", lambda: self.move_month(-1))
+        following = button(">", lambda: self.move_month(1))
+        for control in (previous, following):
+            control.size_hint_x = None
+            control.width = dp(46)
+        months.add_widget(previous)
+        if self.page == "Insights":
+            first, last = period_bounds(self.anchor, self.period)
+            if self.period == "Year":
+                caption = str(first.year)
+            elif self.period == "Month":
+                caption = first.strftime("%B %Y")
+            else:
+                caption = first.isoformat() if first == last else f"{first:%d %b} – {last:%d %b %Y}"
+        elif self.page == "History" and self.history_range:
+            first, last = self.history_range
+            caption = f"{first:%d %b %Y} – {last:%d %b %Y}"
+        else:
+            caption = self.month.strftime("%B %Y")
+        months.add_widget(text(caption, height=48))
+        months.add_widget(following)
         root.add_widget(months)
         scroll = ScrollView(do_scroll_x=False)
         content = BoxLayout(orientation="vertical", size_hint_y=None, spacing=dp(10))
         content.bind(minimum_height=content.setter("height"))
         scroll.add_widget(content)
         root.add_widget(scroll)
-        rows, balance, limits = self.ledger.snapshot(self.month.strftime("%Y-%m"))
+        rows, _, limits = self.ledger.snapshot(self.month.strftime("%Y-%m"))
         income, expenses = summarize(rows)
         spending = sum(expenses.values())
         if self.page == "Overview":
@@ -118,40 +155,45 @@ class BudgetApp(App):
                 sms_label = "Disable SMS import" if self.sms_opt_in.exists() else "Enable SMS import"
                 content.add_widget(button(sms_label, self.toggle_sms))
                 if self.sms_status:
-                    content.add_widget(text(self.sms_status, color=MUTED))
-            summary = card(content, TEAL)
-            summary.add_widget(text("Total balance", color=WHITE))
+                    content.add_widget(text(self.sms_status, color=palette["muted"]))
+            summary = card(content, palette["accent"])
+            balance, held = self.ledger.balances(date.today())
+            summary.add_widget(text("Personal balance", color=WHITE))
             summary.add_widget(text(money(balance), 32, WHITE, 48))
+            summary.add_widget(text(f"Held for others  {money(held)}", color=WHITE))
+            self.show_available(content, balance)
             totals = card(content)
-            totals.add_widget(text("Income this month", color=MUTED))
+            totals.add_widget(text("Income this month", color=palette["muted"]))
             totals.add_widget(text(money(income), 21))
-            totals.add_widget(text("Spent this month", color=MUTED))
+            totals.add_widget(text("Spent this month", color=palette["muted"]))
             totals.add_widget(text(money(spending), 21))
-            totals.add_widget(text("Net cash flow", color=MUTED))
-            totals.add_widget(text(money(income - spending), 21, TEAL if income >= spending else RED))
+            totals.add_widget(text("Net cash flow", color=palette["muted"]))
+            totals.add_widget(text(money(income - spending), 21, palette["accent"] if income >= spending else palette["negative"]))
         if self.page == "Insights":
-            self.show_insights(content, income, spending, expenses)
+            self.show_insights(content)
         elif self.page == "Budgets":
             content.add_widget(button("Set category budget", self.budget_form))
             if not limits:
-                content.add_widget(text("No budgets for this month.", color=MUTED))
+                content.add_widget(text("No budgets for this month.", color=palette["muted"]))
             if limits:
                 total_planned = sum(limit for _, limit in limits)
                 total_spent = sum(expenses.get(category, 0) for category, _ in limits)
-                summary = card(content, TEAL)
+                summary = card(content, palette["accent"])
                 summary.add_widget(text("Budgeted categories", color=WHITE))
                 summary.add_widget(text(f"{money(total_spent)} of {money(total_planned)}", 23, WHITE, 40))
             for category, limit_amount in limits:
                 spent = expenses.get(category, 0)
                 panel = card(content)
                 panel.add_widget(text(category, 20))
-                panel.add_widget(text(f"{money(spent)} spent of {money(limit_amount)}", color=MUTED))
+                panel.add_widget(text(f"{money(spent)} spent of {money(limit_amount)}", color=palette["muted"]))
                 panel.add_widget(ProgressBar(max=limit_amount, value=min(spent, limit_amount),
                                              size_hint_y=None, height=dp(12)))
                 remaining = limit_amount - spent
                 status = "remaining" if remaining >= 0 else "over budget"
-                panel.add_widget(text(f"{money(abs(remaining))} {status}", color=TEAL if remaining >= 0 else RED))
+                panel.add_widget(text(f"{money(abs(remaining))} {status}", color=palette["accent"] if remaining >= 0 else palette["negative"]))
         elif self.page == "History":
+            if self.history_range:
+                rows = [row for row in self.ledger.rows_between(*self.history_range) if not row["held"]]
             self.show_history(content, rows)
             root.add_widget(button("+ Add transaction", self.transaction_form))
         else:
@@ -160,7 +202,7 @@ class BudgetApp(App):
             root.add_widget(button("+ Add transaction", self.transaction_form))
         nav = BoxLayout(size_hint_y=None, height=dp(48), spacing=dp(6))
         for page in ("Overview", "History", "Budgets", "Insights"):
-            nav.add_widget(button(page, lambda page=page: self.switch(page), TEAL if page == self.page else INK))
+            nav.add_widget(button(page, lambda page=page: self.switch(page), palette["accent"] if page == self.page else palette["control"]))
         root.add_widget(nav)
 
     def toggle_sms(self):
@@ -197,7 +239,7 @@ class BudgetApp(App):
             Clock.schedule_once(finish)
 
         content.add_widget(button("Allow SMS import", enable))
-        content.add_widget(button("Cancel", dialog.dismiss, INK))
+        content.add_widget(button("Cancel", dialog.dismiss, palette["control"]))
         dialog.open()
 
     def on_pause(self):
@@ -249,15 +291,17 @@ class BudgetApp(App):
 
     def show_rows(self, parent, rows, empty):
         if not rows:
-            parent.add_widget(text(empty, color=MUTED))
+            parent.add_widget(text(empty, color=palette["muted"]))
         for row in rows:
             panel = card(parent)
-            panel.add_widget(text(f"{row['date']}  /  {row['category']}", color=MUTED))
+            panel.add_widget(text(f"{row['date']}  /  {row['category']}", color=palette["muted"]))
+            if row["held"]:
+                panel.add_widget(text("Held for someone else", color=palette["muted"]))
             if row["sender"]:
                 received = datetime.fromtimestamp(row["received_ms"] / 1000).strftime("%Y-%m-%d %H:%M")
-                panel.add_widget(text(f"{row['sender']}  /  {received}", color=MUTED))
+                panel.add_widget(text(f"{row['sender']}  /  {received}", color=palette["muted"]))
             panel.add_widget(button(f"{row['note']}  |  {money(row['amount'])}",
-                                    lambda row=row: self.transaction_form(row), INK))
+                                    lambda row=row: self.transaction_form(row), palette["control"]))
 
     def show_history(self, content, rows):
         controls = card(content)
@@ -287,48 +331,130 @@ class BudgetApp(App):
             field.bind(text=update)
         update()
 
-    def show_insights(self, content, income, spending, expenses):
-        total = card(content, TEAL)
-        total.add_widget(text("Monthly cash flow", 20, WHITE))
+    def show_available(self, content, personal_balance):
+        today = date.today()
+        rows, _, limits = self.ledger.snapshot(today.strftime("%Y-%m"))
+        _, expenses = summarize(row for row in rows if row["date"] <= today.isoformat())
+        unspent = sum(max(0, limit - expenses.get(category, 0)) for category, limit in limits)
+        reserved = self.prefs.get("outstanding", 0)
+        emergency = self.prefs.get("emergency_gap", 0)
+        free = available_money(personal_balance, unspent, reserved, emergency)
+        panel = card(content)
+        panel.add_widget(text("Estimated free money", 19))
+        panel.add_widget(text(money(free), 26, height=38))
+        panel.add_widget(text(f"Remaining budgets  {money(unspent)}", color=palette["muted"]))
+        panel.add_widget(text(f"Other bills and reserve gap  {money(reserved + emergency)}", color=palette["muted"]))
+        if not self.prefs.get("cash_reviewed"):
+            guidance = "Add unpaid bills and the amount still needed for your emergency savings before using this estimate."
+        elif free:
+            guidance = "Suggestions only. Consider high-interest debt first. For money you won't need soon, research diversified investments, their fees, and their risks."
+        else:
+            guidance = "Suggestions only. Prioritize bills and emergency savings. Review the estimate when income or expenses change."
+        panel.add_widget(text(guidance, 14, color=palette["muted"], height=76, wrap=True))
+        panel.add_widget(button("Review bills and reserves", self.reserve_form))
+
+    def reserve_form(self):
+        bills = TextInput(text=str(Decimal(self.prefs.get("outstanding", 0)).scaleb(-2)), multiline=False)
+        reserve = TextInput(text=str(Decimal(self.prefs.get("emergency_gap", 0)).scaleb(-2)), multiline=False)
+
+        def amount(value):
+            cleaned = value.strip()
+            return 0 if cleaned in ("", "0", "0.00") else piastres(cleaned)
+
+        def save():
+            self.update_preferences(outstanding=amount(bills.text), emergency_gap=amount(reserve.text),
+                                    cash_reviewed=True)
+
+        self.form("Free money estimates", [
+            ("Unpaid bills outside your budgets (EGP)", bills),
+            ("Still needed for emergency savings (EGP)", reserve)
+        ], save)
+
+    def show_insights(self, content):
+        selector = Spinner(text=self.period, values=PERIODS, size_hint_y=None, height=dp(45))
+        selector.bind(text=self.set_period)
+        content.add_widget(selector)
+        first, last = period_bounds(self.anchor, self.period)
+        rows = self.ledger.rows_between(first, last)
+        income, expenses = summarize(rows)
+        spending = sum(expenses.values())
+        total = card(content, palette["accent"])
+        total.add_widget(text("Cash flow", 20, WHITE))
         total.add_widget(text(f"Income  {money(income)}", color=WHITE))
         total.add_widget(text(f"Expenses  {money(spending)}", color=WHITE))
         total.add_widget(text(f"Net  {money(income - spending)}", 24, WHITE, 38))
-        previous = []
-        if self.month > date.min:
-            previous_month = (self.month - timedelta(days=1)).strftime("%Y-%m")
-            previous, _, _ = self.ledger.snapshot(previous_month)
-        if previous:
-            _, previous_expenses = summarize(previous)
-            difference = spending - sum(previous_expenses.values())
-            comparison = card(content)
-            comparison.add_widget(text("Compared with last month", color=MUTED))
-            if difference:
-                direction = "more" if difference > 0 else "less"
-                comparison.add_widget(text(f"{money(abs(difference))} {direction} spent", 20))
-            else:
-                comparison.add_widget(text("Spending is unchanged", 20))
+        chart = card(content)
+        chart.add_widget(text("Income and expenses", 18))
+        chart.add_widget(text("Green: income   Pink: expenses", 13, color=palette["muted"]))
+        buckets = chart_buckets(rows, first, last, self.period)
+        if income or spending:
+            chart.add_widget(FlowChart(buckets))
+            labels = BoxLayout(size_hint_y=None, height=dp(24))
+            for index, (label, _, _) in enumerate(buckets):
+                labels.add_widget(Label(text=label if len(buckets) < 12 or index % 2 == 0 else "",
+                                        color=palette["muted"], font_size=dp(10)))
+            chart.add_widget(labels)
+        else:
+            chart.add_widget(text("No personal cash flow for this period.", color=palette["muted"]))
+        content.add_widget(button("Export this period as CSV", lambda: self.export_report(rows, first, last)))
+        if self.export_status:
+            content.add_widget(text(self.export_status, color=palette["muted"], height=54, wrap=True))
+        if self.period == "Month" and first > date.min:
+            previous_start, previous_end = period_bounds(first - timedelta(days=1), "Month")
+            previous_rows = self.ledger.rows_between(previous_start, previous_end)
+            if previous_rows:
+                _, previous_expenses = summarize(previous_rows)
+                delta = spending - sum(previous_expenses.values())
+                comparison = card(content)
+                comparison.add_widget(text("Compared with the previous month", color=palette["muted"]))
+                adjustment = "more" if delta > 0 else "less"
+                message = f"{money(abs(delta))} {adjustment} spent" if delta else "Spending is unchanged"
+                comparison.add_widget(text(message, 18))
         content.add_widget(text("Spending by category", 20))
         if not expenses:
-            content.add_widget(text("No expenses recorded this month.", color=MUTED))
+            content.add_widget(text("No personal expenses recorded.", color=palette["muted"]))
         for category, spent in expenses.items():
             panel = card(content)
             panel.add_widget(text(f"{category}  /  {spent / spending:.0%}", 17))
-            panel.add_widget(text(money(spent), color=MUTED))
-            panel.add_widget(ProgressBar(max=spending, value=spent,
-                                         size_hint_y=None, height=dp(12)))
-            panel.add_widget(button("View transactions", lambda category=category: self.drill_down(category)))
+            panel.add_widget(text(money(spent), color=palette["muted"]))
+            panel.add_widget(ProgressBar(max=spending, value=spent, size_hint_y=None, height=dp(12)))
+            panel.add_widget(button("View transactions", lambda category=category: self.drill_down(category, (first, last))))
 
-    def drill_down(self, category):
+    def drill_down(self, category, bounds):
         self.history_query = ""
         self.history_category = category
         self.history_type = "Expense"
-        self.switch("History")
+        self.switch("History", history_range=bounds)
+
+    def export_report(self, rows, first, last):
+        if self.export_pending:
+            return
+        filename = f"ledger-{first}-{last}.csv"
+        data = transaction_csv(rows)
+
+        def complete(message):
+            self.export_pending = False
+            self.export_status = message
+            self.refresh()
+
+        if platform == "android":
+            self.export_pending = True
+            save_android(filename, data, lambda message: Clock.schedule_once(lambda _: complete(message)))
+        else:
+            try:
+                path = save_desktop(self.user_data_dir, filename, data)
+                complete(f"CSV saved in {path}")
+            except OSError:
+                complete("Could not save CSV.")
 
     def form(self, title, fields, save, delete=None):
-        layout = BoxLayout(orientation="vertical", padding=dp(10), spacing=dp(5))
-        error = text("", color=RED, height=32)
-        popup = Popup(title=title, content=layout, size_hint=(.94, None),
-                      height=dp(154 + 67 * len(fields) + (50 if delete else 0)))
+        layout = BoxLayout(orientation="vertical", padding=dp(10), spacing=dp(5), size_hint_y=None)
+        layout.bind(minimum_height=layout.setter("height"))
+        scroller = ScrollView(do_scroll_x=False)
+        scroller.add_widget(layout)
+        error = text("", color=palette["negative"], height=32)
+        popup = Popup(title=title, content=scroller, size_hint=(.94, None),
+                      height=min(Window.height * .91, dp(154 + 67 * len(fields) + (50 if delete else 0))))
         for label, field in fields:
             layout.add_widget(text(label, color=WHITE, height=20))
             field.size_hint_y = None
@@ -339,14 +465,14 @@ class BudgetApp(App):
         def submit():
             try:
                 save()
-            except (ValueError, sqlite3.Error) as problem:
+            except (ValueError, OSError, sqlite3.Error) as problem:
                 error.text = str(problem) if isinstance(problem, ValueError) else "Could not save."
                 return
             popup.dismiss()
             self.refresh()
 
         actions = BoxLayout(size_hint_y=None, height=dp(48), spacing=dp(6))
-        actions.add_widget(button("Cancel", popup.dismiss, INK))
+        actions.add_widget(button("Cancel", popup.dismiss, palette["control"]))
         actions.add_widget(button("Save", submit))
         layout.add_widget(actions)
         if delete:
@@ -360,17 +486,19 @@ class BudgetApp(App):
                     popup.dismiss()
                     self.refresh()
 
-                dialog.add_widget(button("Keep transaction", warning.dismiss, INK))
-                dialog.add_widget(button("Delete transaction", remove, RED))
+                dialog.add_widget(button("Keep transaction", warning.dismiss, palette["control"]))
+                dialog.add_widget(button("Delete transaction", remove, palette["negative"]))
                 warning.open()
 
-            layout.add_widget(button("Delete transaction", confirm, RED))
+            layout.add_widget(button("Delete transaction", confirm, palette["negative"]))
         popup.open()
 
     def transaction_form(self, row=None):
         kind = Spinner(text="Income" if row and row["amount"] > 0 else "Expense", values=("Expense", "Income"))
         note = TextInput(text=row["note"] if row else "", multiline=False, write_tab=False)
         category = Spinner(text=row["category"] if row else "Other", values=CATEGORIES)
+        ownership = Spinner(text="Held for someone else" if row and row["held"] else "Personal",
+                            values=("Personal", "Held for someone else"))
         default_date = date.today() if self.month.strftime("%Y-%m") == date.today().strftime("%Y-%m") else self.month
         day = TextInput(text=row["date"] if row else default_date.isoformat(), multiline=False, write_tab=False)
         amount = TextInput(text=f"{Decimal(abs(row['amount'])).scaleb(-2):.2f}" if row else "",
@@ -379,11 +507,12 @@ class BudgetApp(App):
         def save():
             value = piastres(amount.text)
             self.ledger.save(day.text, note.text, category.text,
-                             value if kind.text == "Income" else -value, row["id"] if row else None)
+                             value if kind.text == "Income" else -value, row["id"] if row else None,
+                             held=ownership.text != "Personal")
             self.month = date.fromisoformat(day.text.strip()).replace(day=1)
 
         fields = [("Type", kind), ("Description", note), ("Category", category),
-                  ("Date (YYYY-MM-DD)", day), ("Amount in EGP", amount)]
+                  ("Date (YYYY-MM-DD)", day), ("Amount in EGP", amount), ("Ownership", ownership)]
         self.form("Edit transaction" if row else "New transaction", fields, save,
                   (lambda: self.ledger.delete(row["id"])) if row else None)
 

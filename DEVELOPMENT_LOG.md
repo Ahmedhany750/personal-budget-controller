@@ -12,3 +12,5 @@
 - Added monthly net cash flow, previous-month spending comparison, spending by category, filterable history, and a monthly budget summary.
 - Three unit tests passed. A desktop smoke check confirmed the category report, filtered drill-down, and remaining budget using synthetic transactions.
 - Implemented opt-in Android SMS import with local sender and timestamp metadata. Six unit tests passed, including synthetic alert parsing and duplicate prevention. Android permission and real device flows remain unverified.
+- Version 0.4.0 adds reports, cash-flow charts, CSV export, held-money accounting, an available-money estimate, and light/dark themes.
+- Eight unit tests passed. A Windows smoke test checked all four report periods, CSV export, theme switching, and held-money labels. Android testing remains open.

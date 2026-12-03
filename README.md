@@ -42,3 +42,9 @@ On GitHub, open **Actions → Android debug APK → Run workflow**. A successful
 Opt in from Overview on Android. The app scans incoming SMS from the last 30 days on resume and every 30 seconds while open. Recognized alerts are added to the ledger with the sender, service, and received date and time. The current allowlist covers InstaPay, Vodafone Cash, CIB, NBE, Banque Misr, and QNB aliases. The parser accepts a single unambiguous EGP amount. Raw messages are neither saved nor logged. Review imported entries against your statements. Alerts from multiple senders for the same transfer may require manual reconciliation.
 
 Android restricts READ_SMS. The APK installer must allowlist it before the app can request it. Google Play distribution requires separate approval. Device verification of the importer is pending.
+
+## Reports and available money
+
+Insights offers Day, Week, Month, and Year reports, with a cash-flow chart and CSV export for the selected period. Weeks begin Monday. CSV includes held funds and source metadata. Android uses the system save dialog. Windows shows the local export path.
+
+Mark funds you manage for someone else as Held for someone else. They remain in history and CSV while personal balance, monthly budgets, and reporting exclude them. The available-money estimate subtracts unspent budgets, outstanding bills outside those budgets, and the emergency savings gap. Suggestions are for general education.
