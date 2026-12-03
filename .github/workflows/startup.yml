@@ -1,37 +1,30 @@
 name: Android startup check
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      build_run:
+        description: Android debug APK workflow run ID
+        required: true
+        type: string
+  workflow_run:
+    workflows: ["Android debug APK"]
+    types: [completed]
+    branches: [main]
 permissions:
   actions: read
   contents: read
 jobs:
   launch:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/download-artifact@v4
         with:
           name: personal-budget-controller-debug
-          run-id: 47149171043
+          run-id: ${{ inputs.build_run || github.event.workflow_run.id }}
           github-token: ${{ github.token }}
           path: apk
-      - name: Test uncompressed Python standard library
-        shell: bash
-        run: |
-          set -eu
-          apk=$(realpath apk/*.apk)
-          mkdir -p lib/arm64-v8a runtime stdlib
-          unzip -p "$apk" lib/arm64-v8a/libpybundle.so | tar -xzf - -C runtime
-          chmod -R u+rwX runtime
-          find runtime -type d -exec chmod u+rwx {} \;
-          unzip -q runtime/_python_bundle/stdlib.zip -d stdlib
-          (cd stdlib && zip -q -0 -r ../stdlib.zip .)
-          mv stdlib.zip runtime/_python_bundle/stdlib.zip
-          tar -czf lib/arm64-v8a/libpybundle.so -C runtime _python_bundle
-          zip -q "$apk" lib/arm64-v8a/libpybundle.so
-          bt="$ANDROID_HOME/build-tools/35.0.0"
-          "$bt/zipalign" -f -P 16 4 "$apk" aligned.apk
-          keytool -genkeypair -keystore test.jks -storepass android -keypass android -alias debug -keyalg RSA -dname CN=Test
-          "$bt/apksigner" sign --ks test.jks --ks-pass pass:android --out "$apk" aligned.apk
       - name: Enable emulator acceleration
         run: sudo chmod a+rw /dev/kvm
       - uses: reactivecircus/android-emulator-runner@v2
@@ -48,6 +41,7 @@ jobs:
             adb logcat -d -s python AndroidRuntime libc | tail -180 > startup.log
             adb exec-out screencap -p > dashboard.png
             adb shell pidof org.pbc.personalbudgetcontroller
+            grep -F "Start application main loop" startup.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:
