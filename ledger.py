@@ -3,6 +3,7 @@ from contextlib import closing
 from datetime import date
 from decimal import Decimal, InvalidOperation
 import sqlite3
+from collections import defaultdict
 
 
 def piastres(text):
@@ -81,3 +82,24 @@ class Ledger:
             ))
         return rows, balance, limits
 
+
+
+def summarize(rows):
+    income = 0
+    expenses = defaultdict(int)
+    for row in rows:
+        if row["amount"] > 0:
+            income += row["amount"]
+        else:
+            expenses[row["category"]] -= row["amount"]
+    return income, dict(sorted(expenses.items(), key=lambda item: (-item[1], item[0])))
+
+
+def filter_history(rows, query="", category="All categories", direction="All types"):
+    query = query.strip().casefold()
+    return [
+        row for row in rows
+        if (category == "All categories" or row["category"] == category)
+        and (direction == "All types" or (row["amount"] > 0) == (direction == "Income"))
+        and (not query or any(query in row[key].casefold() for key in ("note", "category", "date")))
+    ]

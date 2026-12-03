@@ -5,7 +5,7 @@ package.domain = org.pbc
 source.dir = .
 source.include_exts = py,png
 source.exclude_dirs = tests,.venv
-version = 0.1.0
+version = 0.2.0
 requirements = python3,kivy==2.3.1,sqlite3
 icon.filename = %(source.dir)s/icon.png
 orientation = portrait
@@ -18,5 +18,3 @@ android.debug_artifact = apk
 [buildozer]
 log_level = 2
 warn_on_root = 1
-
-

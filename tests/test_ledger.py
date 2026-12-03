@@ -2,7 +2,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from ledger import Ledger, piastres
+from ledger import Ledger, filter_history, piastres, summarize
 
 
 class LedgerTest(unittest.TestCase):
@@ -30,3 +30,17 @@ class LedgerTest(unittest.TestCase):
             with self.subTest(invalid=invalid), self.assertRaises(ValueError):
                 piastres(invalid)
 
+
+    def test_reporting_and_combined_history_filters(self):
+        rows = [
+            {"note": "LUNCH", "category": "Food", "date": "2026-12-02", "amount": -3500},
+            {"note": "Groceries", "category": "Food", "date": "2026-12-01", "amount": -6500},
+            {"note": "Taxi", "category": "Transport", "date": "2026-12-01", "amount": -2000},
+            {"note": "Lunch refund", "category": "Food", "date": "2026-12-01", "amount": 500},
+        ]
+        income, spending = summarize(rows)
+        self.assertEqual(income, 500)
+        self.assertEqual(list(spending.items()), [("Food", 10000), ("Transport", 2000)])
+        self.assertEqual(filter_history(rows, " lunch ", "Food", "Expense"), rows[:1])
+        self.assertEqual(filter_history(rows, direction="Income"), rows[-1:])
+        self.assertEqual(filter_history(rows, "2026-12-01"), rows[1:])

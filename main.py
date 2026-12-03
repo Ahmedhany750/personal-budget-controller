@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
 import sqlite3
@@ -16,7 +16,7 @@ from kivy.uix.scrollview import ScrollView
 from kivy.uix.spinner import Spinner
 from kivy.uix.textinput import TextInput
 
-from ledger import Ledger, piastres
+from ledger import Ledger, filter_history, piastres, summarize
 
 INK = (.09, .16, .18, 1)
 MUTED = (.31, .40, .42, 1)
@@ -68,6 +68,9 @@ class BudgetApp(App):
         self.ledger = Ledger(path / "ledger.sqlite3")
         self.month = date.today().replace(day=1)
         self.page = "Overview"
+        self.history_query = ""
+        self.history_category = "All categories"
+        self.history_type = "All types"
         self.root_box = BoxLayout(orientation="vertical", padding=dp(14), spacing=dp(8))
         self.refresh()
         return self.root_box
@@ -98,23 +101,33 @@ class BudgetApp(App):
         scroll.add_widget(content)
         root.add_widget(scroll)
         rows, balance, limits = self.ledger.snapshot(self.month.strftime("%Y-%m"))
+        income, expenses = summarize(rows)
+        spending = sum(expenses.values())
         if self.page == "Overview":
             summary = card(content, TEAL)
             summary.add_widget(text("Total balance", color=WHITE))
             summary.add_widget(text(money(balance), 32, WHITE, 48))
-            income = sum(max(row["amount"], 0) for row in rows)
-            spending = sum(max(-row["amount"], 0) for row in rows)
             totals = card(content)
             totals.add_widget(text("Income this month", color=MUTED))
             totals.add_widget(text(money(income), 21))
             totals.add_widget(text("Spent this month", color=MUTED))
             totals.add_widget(text(money(spending), 21))
-        if self.page == "Budgets":
+            totals.add_widget(text("Net cash flow", color=MUTED))
+            totals.add_widget(text(money(income - spending), 21, TEAL if income >= spending else RED))
+        if self.page == "Insights":
+            self.show_insights(content, income, spending, expenses)
+        elif self.page == "Budgets":
             content.add_widget(button("Set category budget", self.budget_form))
             if not limits:
                 content.add_widget(text("No budgets for this month.", color=MUTED))
+            if limits:
+                total_planned = sum(limit for _, limit in limits)
+                total_spent = sum(expenses.get(category, 0) for category, _ in limits)
+                summary = card(content, TEAL)
+                summary.add_widget(text("Budgeted categories", color=WHITE))
+                summary.add_widget(text(f"{money(total_spent)} of {money(total_planned)}", 23, WHITE, 40))
             for category, limit_amount in limits:
-                spent = sum(-r["amount"] for r in rows if r["category"] == category and r["amount"] < 0)
+                spent = expenses.get(category, 0)
                 panel = card(content)
                 panel.add_widget(text(category, 20))
                 panel.add_widget(text(f"{money(spent)} spent of {money(limit_amount)}", color=MUTED))
@@ -123,20 +136,91 @@ class BudgetApp(App):
                 remaining = limit_amount - spent
                 status = "remaining" if remaining >= 0 else "over budget"
                 panel.add_widget(text(f"{money(abs(remaining))} {status}", color=TEAL if remaining >= 0 else RED))
+        elif self.page == "History":
+            self.show_history(content, rows)
+            root.add_widget(button("+ Add transaction", self.transaction_form))
         else:
-            content.add_widget(text("Recent transactions" if self.page == "Overview" else "Transaction history", 20))
-            if not rows:
-                content.add_widget(text("No transactions for this month.", color=MUTED))
-            for row in rows[:5] if self.page == "Overview" else rows:
-                panel = card(content)
-                panel.add_widget(text(f"{row['date']}  /  {row['category']}", color=MUTED))
-                panel.add_widget(button(f"{row['note']}  |  {money(row['amount'])}",
-                                        lambda row=row: self.transaction_form(row), INK))
+            content.add_widget(text("Recent transactions", 20))
+            self.show_rows(content, rows[:5], "No transactions for this month.")
             root.add_widget(button("+ Add transaction", self.transaction_form))
         nav = BoxLayout(size_hint_y=None, height=dp(48), spacing=dp(6))
-        for page in ("Overview", "History", "Budgets"):
+        for page in ("Overview", "History", "Budgets", "Insights"):
             nav.add_widget(button(page, lambda page=page: self.switch(page), TEAL if page == self.page else INK))
         root.add_widget(nav)
+
+    def show_rows(self, parent, rows, empty):
+        if not rows:
+            parent.add_widget(text(empty, color=MUTED))
+        for row in rows:
+            panel = card(parent)
+            panel.add_widget(text(f"{row['date']}  /  {row['category']}", color=MUTED))
+            panel.add_widget(button(f"{row['note']}  |  {money(row['amount'])}",
+                                    lambda row=row: self.transaction_form(row), INK))
+
+    def show_history(self, content, rows):
+        controls = card(content)
+        search = TextInput(text=self.history_query, hint_text="Search description, category, or date",
+                           multiline=False, size_hint_y=None, height=dp(44))
+        controls.add_widget(search)
+        filters = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(6))
+        category = Spinner(text=self.history_category, values=("All categories",) + CATEGORIES)
+        direction = Spinner(text=self.history_type, values=("All types", "Income", "Expense"))
+        filters.add_widget(category)
+        filters.add_widget(direction)
+        controls.add_widget(filters)
+        results = BoxLayout(orientation="vertical", size_hint_y=None, spacing=dp(8))
+        results.bind(minimum_height=results.setter("height"))
+        content.add_widget(results)
+
+        def update(*_):
+            self.history_query = search.text
+            self.history_category = category.text
+            self.history_type = direction.text
+            matches = filter_history(rows, search.text, category.text, direction.text)
+            results.clear_widgets()
+            results.add_widget(text(f"Transactions ({len(matches)})", 20))
+            self.show_rows(results, matches, "No matching transactions.")
+
+        for field in (search, category, direction):
+            field.bind(text=update)
+        update()
+
+    def show_insights(self, content, income, spending, expenses):
+        total = card(content, TEAL)
+        total.add_widget(text("Monthly cash flow", 20, WHITE))
+        total.add_widget(text(f"Income  {money(income)}", color=WHITE))
+        total.add_widget(text(f"Expenses  {money(spending)}", color=WHITE))
+        total.add_widget(text(f"Net  {money(income - spending)}", 24, WHITE, 38))
+        previous = []
+        if self.month > date.min:
+            previous_month = (self.month - timedelta(days=1)).strftime("%Y-%m")
+            previous, _, _ = self.ledger.snapshot(previous_month)
+        if previous:
+            _, previous_expenses = summarize(previous)
+            difference = spending - sum(previous_expenses.values())
+            comparison = card(content)
+            comparison.add_widget(text("Compared with last month", color=MUTED))
+            if difference:
+                direction = "more" if difference > 0 else "less"
+                comparison.add_widget(text(f"{money(abs(difference))} {direction} spent", 20))
+            else:
+                comparison.add_widget(text("Spending is unchanged", 20))
+        content.add_widget(text("Spending by category", 20))
+        if not expenses:
+            content.add_widget(text("No expenses recorded this month.", color=MUTED))
+        for category, spent in expenses.items():
+            panel = card(content)
+            panel.add_widget(text(f"{category}  /  {spent / spending:.0%}", 17))
+            panel.add_widget(text(money(spent), color=MUTED))
+            panel.add_widget(ProgressBar(max=spending, value=spent,
+                                         size_hint_y=None, height=dp(12)))
+            panel.add_widget(button("View transactions", lambda category=category: self.drill_down(category)))
+
+    def drill_down(self, category):
+        self.history_query = ""
+        self.history_category = category
+        self.history_type = "Expense"
+        self.switch("History")
 
     def form(self, title, fields, save, delete=None):
         layout = BoxLayout(orientation="vertical", padding=dp(10), spacing=dp(5))

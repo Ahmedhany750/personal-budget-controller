@@ -9,3 +9,5 @@
 
 - Two SQLite unit tests passed. A Windows Kivy smoke test opened the transaction form, history, and budget form.
 - Git was initialized locally. The GitHub CLI is installed and requires account sign-in before publishing or running the hosted build.
+- Added monthly net cash flow, previous-month spending comparison, spending by category, filterable history, and a monthly budget summary.
+- Three unit tests passed. A desktop smoke check confirmed the category report, filtered drill-down, and remaining budget using synthetic transactions.

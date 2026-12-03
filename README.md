@@ -35,3 +35,4 @@ See [the development log](DEVELOPMENT_LOG.md) for completed work and open checks
 ## Hosted Android build
 
 On GitHub, open **Actions → Android debug APK → Run workflow**. A successful run uploads an APK artifact. This can be used to build without running Ubuntu on the development PC.
+- [YNAB Spending Breakdown](https://support.ynab.com/en_us/spending-breakdown-H1H7YxmD0) informed the ranked category report and transaction drill-down.
