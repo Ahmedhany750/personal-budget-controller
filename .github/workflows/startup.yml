@@ -29,7 +29,7 @@ jobs:
         run: sudo chmod a+rw /dev/kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 30
+          api-level: 35
           target: google_apis
           arch: x86_64
           script: |
@@ -39,6 +39,7 @@ jobs:
             adb shell monkey -p org.pbc.personalbudgetcontroller 1
             sleep 120
             adb logcat -d -s python AndroidRuntime libc | tail -180 > startup.log
+            adb logcat -b crash -d > native-crash.log
             adb exec-out screencap -p > dashboard.png
             adb shell pidof org.pbc.personalbudgetcontroller
             grep -F "Start application main loop" startup.log
@@ -49,3 +50,4 @@ jobs:
           path: |
             dashboard.png
             startup.log
+            native-crash.log
