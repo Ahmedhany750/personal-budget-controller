@@ -5,13 +5,15 @@ package.domain = org.pbc
 source.dir = .
 source.include_exts = py,png,ttf,txt
 source.exclude_dirs = tests,.venv
-version = 0.8.0
+version = 0.9.0
 requirements = python3,kivy==2.3.1,sqlite3,pyjnius,arabic-reshaper==3.0.0,python-bidi==0.4.2,six
 icon.filename = %(source.dir)s/icon.png
 orientation = portrait
 fullscreen = 0
 android.api = 35
-android.permissions = READ_SMS
+android.permissions = READ_SMS,RECEIVE_SMS,POST_NOTIFICATIONS
+android.add_src = android/src
+android.extra_manifest_application_arguments = android/receiver.xml
 android.minapi = 24
 android.archs = arm64-v8a
 android.debug_artifact = apk

@@ -40,6 +40,13 @@ class Ledger:
                     transaction_id INTEGER NOT NULL,
                     PRIMARY KEY(sms_id, received_ms)
                 );
+                CREATE TABLE IF NOT EXISTS goals (
+                    id INTEGER PRIMARY KEY,
+                    title TEXT NOT NULL,
+                    kind TEXT NOT NULL CHECK(kind IN ('Purchase','Investment')),
+                    target INTEGER NOT NULL CHECK(target > 0),
+                    reserved INTEGER NOT NULL CHECK(reserved >= 0 AND reserved <= target)
+                );
                 CREATE TABLE IF NOT EXISTS budgets (
                     month TEXT NOT NULL,
                     category TEXT NOT NULL,
@@ -102,6 +109,33 @@ class Ledger:
                 )
                 imported += 1
         return imported
+
+    def import_count(self):
+        with closing(sqlite3.connect(self.path)) as db:
+            return db.execute("SELECT count(*) FROM sms_imports").fetchone()[0]
+
+    def goals(self):
+        with closing(sqlite3.connect(self.path)) as db:
+            db.row_factory = sqlite3.Row
+            return list(db.execute("SELECT * FROM goals ORDER BY id DESC"))
+
+    def save_goal(self, title, kind, target, reserved, goal_id=None):
+        title = title.strip()
+        if not title:
+            raise ValueError("Enter a goal name.")
+        if not 0 <= reserved <= target:
+            raise ValueError("Reserved money cannot exceed the target.")
+        with closing(sqlite3.connect(self.path)) as db, db:
+            if goal_id is None:
+                db.execute("INSERT INTO goals(title,kind,target,reserved) VALUES(?,?,?,?)",
+                           (title, kind, target, reserved))
+            else:
+                db.execute("UPDATE goals SET title=?,kind=?,target=?,reserved=? WHERE id=?",
+                           (title, kind, target, reserved, goal_id))
+
+    def remove_goal(self, goal_id):
+        with closing(sqlite3.connect(self.path)) as db, db:
+            db.execute("DELETE FROM goals WHERE id=?", (goal_id,))
 
     def snapshot(self, month):
         with closing(sqlite3.connect(self.path)) as db:

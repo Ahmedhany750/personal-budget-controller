@@ -39,7 +39,7 @@ On GitHub, open **Actions → Android debug APK → Run workflow**. A successful
 
 ## Android SMS import
 
-Opt in from Overview on Android. The app scans incoming SMS from the last 30 days on resume and every 30 seconds while open. Recognized alerts are added to the ledger with the sender, service, and received date and time. The current allowlist covers InstaPay, Vodafone Cash, CIB, NBE, Banque Misr, and QNB aliases. The parser accepts a single unambiguous EGP amount. Raw messages are neither saved nor logged. Review imported entries against your statements. Alerts from multiple senders for the same transfer may require manual reconciliation.
+Opt in from Overview on Android. The app scans the last 30 days on enable or resume. A protected Android broadcast starts a short inbox check when a new SMS arrives, including when the app is in the background if Android delivers the event. Recognized alerts are added to the ledger with the sender, service, and received date and time. The current allowlist covers InstaPay, Vodafone Cash, CIB, NBE, Banque Misr, and QNB aliases. The parser accepts a single unambiguous EGP amount. Raw messages are neither saved nor logged. Review imported entries against your statements. Alerts from multiple senders for the same transfer may require manual reconciliation.
 
 Android restricts READ_SMS. The APK installer must allowlist it before the app can request it. Google Play distribution requires separate approval. Device verification of the importer is pending.
 
@@ -62,3 +62,11 @@ The custom launcher mark combines a lime trend line and ledger bars on a deep te
 ## App PIN
 
 In Overview, scroll to App security and choose Set app PIN. You can lock immediately from that section. If enabled, the PIN is required at launch and after Android pauses the app. Change or remove it with the current PIN. Five incorrect attempts trigger a 30-second delay that survives reopening. The local app lock does not encrypt the SQLite ledger.
+
+## Goals and Money chat
+
+Open Goals from Overview to add a purchase or investment goal. Record its target and money already set aside. Reservations reduce estimated free money. The app tracks goals and makes no purchases or investments.
+
+Money chat answers common questions directly from the local ledger in English, Egyptian Arabic, and French. Try a weekly brief, a category spending question, or whether the money you have recorded covers a named goal. It uses rule-based answers, and the session is kept in memory.
+
+Android can show a generic notification after recognized payment alerts are committed to the ledger. Enable SMS import and grant SMS and notification permissions. Android installer restrictions, device settings, and force-stopping can affect whether the background event is delivered. The timing and permission flow still need a physical Android test.

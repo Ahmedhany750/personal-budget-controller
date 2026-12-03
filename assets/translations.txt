@@ -161,3 +161,42 @@ Enter exactly six digits.|Saisissez exactement six chiffres.|اكتب ست أر�
 PINs do not match.|Les codes PIN ne correspondent pas.|الرقمين السريين مش زي بعض.
 New PIN|Nouveau code PIN|الرقم السري الجديد
 Confirm PIN|Confirmer le code PIN|أكد الرقم السري
+Goals|Objectifs|الأهداف
+Money chat|Discussion budget|شات الفلوس
+Reserved for goals|Réservé aux objectifs|فلوس محجوزة للأهداف
++ Add goal|+ Ajouter un objectif|إضافة هدف
+Plan a purchase or investment goal.|Planifiez un achat ou un objectif d’investissement.|خطط لحاجة عايز تشتريها أو لهدف استثمار.
+Goal reservations exceed your personal balance.|Les réserves dépassent votre solde personnel.|الفلوس المحجوزة للأهداف أكتر من رصيدك الشخصي.
+{saved} reserved of {target}|{saved} réservés sur {target}|محجوز {saved} من {target}
+{amount} left to save|{amount} restent à épargner|فاضل تحوش {amount}
+Edit goal|Modifier l’objectif|عدّل الهدف
+New goal|Nouvel objectif|هدف جديد
+Goal name|Nom de l’objectif|اسم الهدف
+Goal type|Type d’objectif|نوع الهدف
+Purchase|Achat|شراء
+Investment|Investissement|استثمار
+Target amount in EGP|Montant cible en EGP|المبلغ المطلوب بالجنيه
+Already set aside in EGP|Déjà mis de côté en EGP|اللي حوشته بالجنيه
+Delete this goal?|Supprimer cet objectif ?|تمسح الهدف ده؟
+Delete goal|Supprimer l’objectif|امسح الهدف
+Keep goal|Conserver l’objectif|خلي الهدف
+Enter a goal name.|Saisissez un nom d’objectif.|اكتب اسم للهدف.
+Reserved money cannot exceed the target.|La réserve ne peut pas dépasser l’objectif.|الفلوس المحجوزة ما ينفعش تزيد عن قيمة الهدف.
+Ask about your ledger|Posez une question sur votre budget|اسأل عن حساباتك
+Get a brief, or ask about balance, cash flow, expenses, goals, or money available.|Consultez un résumé ou posez une question sur le solde, les flux, les dépenses, les objectifs ou l’argent disponible.|خد ملخص أو اسأل عن رصيدك أو حركة الفلوس أو المصاريف أو الأهداف أو الفلوس المتاحة.
+Give me a brief|Voir le résumé|اديني ملخص
+Ask about your money|Posez une question sur votre argent|اسأل عن فلوسك
+Ask|Demander|اسأل
+Estimated free money: {amount}. Review planned bills and reserves before committing it.|Argent disponible estimé : {amount}. Vérifiez vos factures et réserves avant de l’engager.|الفلوس المتاحة تقديريًا: {amount}. راجع الفواتير والاحتياطي قبل ما تتصرف فيها.
+Personal balance: {amount}.|Solde personnel : {amount}.|رصيدك الشخصي: {amount}.
+Held for others: {amount}.|Fonds détenus pour autrui : {amount}.|فلوس للغير: {amount}.
+Goals: {count}. Reserved: {saved}. Still needed: {left}.|Objectifs : {count}. Réservé : {saved}. Reste à épargner : {left}.|الأهداف: {count}. محجوز: {saved}. لسه فاضل: {left}.
+I can answer from your ledger. Try asking for this week's expenses, your balance, or a cash-flow brief.|Je réponds à partir de votre registre. Demandez les dépenses de la semaine, votre solde ou un résumé des flux.|أقدر أجاوب من سجلك. جرّب تسأل عن مصاريف الأسبوع أو رصيدك أو ملخص حركة الفلوس.
+{category} spending ({period}): {amount}.|Dépenses {category} ({period}) : {amount}.|مصاريف {category} ({period}): {amount}.
+Expenses ({period}): {amount}.|Dépenses ({period}) : {amount}.|المصاريف ({period}): {amount}.
+Income ({period}): {amount}.|Revenus ({period}) : {amount}.|الدخل ({period}): {amount}.
+Cash flow ({period}): income {income}; expenses {expenses}; net {net}.|Flux ({period}) : revenus {income}, dépenses {expenses}, net {net}.|حركة الفلوس ({period}): دخل {income}، مصاريف {expenses}، صافي {net}.
+Top spending category: {category}.|Catégorie la plus coûteuse : {category}.|أكتر فئة اتصرف عليها: {category}.
+SMS and notification permissions|Autorisations SMS et notifications|صلاحيات الرسايل والإشعارات
+New SMS import needs permission for background delivery.|L’importation des nouveaux SMS en arrière-plan exige une autorisation.|استيراد الرسايل الجديدة في الخلفية محتاج صلاحية.
+{goal} needs {remaining} more. Based on this ledger, the gap after estimated free money is {gap}.|Il manque {remaining} pour {goal}. Après prise en compte de l’argent disponible estimé, il manque {gap}.|هدف {goal} فاضله {remaining}. بعد الفلوس المتاحة تقديريًا، لسه ناقص {gap}.

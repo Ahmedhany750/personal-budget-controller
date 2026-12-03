@@ -31,6 +31,7 @@ from ui import (
 
 from voice_entry import LANGUAGES, dictate, parse_draft
 from security import PinGate, normalized_pin, valid_pin
+from planning import answer as answer_question
 from locale_ui import LANGUAGE_NAMES, VOICE_DEFAULT, display, month_caption, normalized_amount, rtl, set_language, translate as tr
 
 CATEGORIES = ("Food", "Transport", "Housing", "Bills", "Health", "Shopping", "Salary", "Other")
@@ -60,10 +61,13 @@ class BudgetApp(App):
         self.sms_running = False
         self.sms_status = ""
         if platform == "android":
-            Clock.schedule_interval(self.sync_sms, 30)
+            self.import_count = self.ledger.import_count()
+            Clock.schedule_interval(self.check_background_imports, 1)
             Clock.schedule_once(self.sync_sms, 1)
         self.month = date.today().replace(day=1)
         self.page = "Overview"
+        self.chat_messages = []
+        self.chat_period = "Month"
         self.period = "Month"
         self.anchor = date.today()
         self.export_status = ""
@@ -180,7 +184,8 @@ class BudgetApp(App):
         else:
             caption = month_caption(self.month)
         arrange(months, previous, text(caption, height=48, align="center", bold=True), following)
-        root.add_widget(months)
+        if self.page not in ("Goals", "Money chat"):
+            root.add_widget(months)
         scroll = ScrollView(do_scroll_x=False)
         content = BoxLayout(orientation="vertical", size_hint_y=None, spacing=dp(12))
         content.bind(minimum_height=content.setter("height"))
@@ -211,6 +216,10 @@ class BudgetApp(App):
                 start, end = period_bounds(self.month, "Month")
                 chart.add_widget(FlowChart(chart_buckets(rows, start, end, "Month"), height=64))
                 chart.add_widget(text(f"{tr('Net')}  {money(income - spending)}", 13, palette["muted"]))
+            tools = BoxLayout(size_hint_y=None, height=dp(46), spacing=dp(8))
+            arrange(tools, button("Goals", lambda: self.switch("Goals")),
+                    button("Money chat", lambda: self.switch("Money chat"), palette["control"], palette["ink"]))
+            content.add_widget(tools)
             content.add_widget(text("Recent activity", 19, bold=True))
             self.show_rows(content, rows[:5], "No transactions this month.")
             self.show_available(content, balance)
@@ -222,10 +231,17 @@ class BudgetApp(App):
             if platform == "android":
                 sms_label = "Disable SMS import" if self.sms_opt_in.exists() else "Enable SMS import"
                 content.add_widget(button(sms_label, self.toggle_sms))
+                if self.sms_opt_in.exists():
+                    content.add_widget(button("SMS and notification permissions", self.allow_sms,
+                                              palette["control"], palette["ink"]))
                 if self.sms_status:
                     status = tr(self.sms_status[0], count=self.sms_status[1]) if isinstance(self.sms_status, tuple) else self.sms_status
                     content.add_widget(text(status, color=palette["muted"]))
-        if self.page == "Insights":
+        if self.page == "Goals":
+            self.show_goals(content)
+        elif self.page == "Money chat":
+            self.show_chat(content, root)
+        elif self.page == "Insights":
             self.show_insights(content)
         elif self.page == "Budgets":
             content.add_widget(button("Set category budget", self.budget_form))
@@ -351,8 +367,6 @@ class BudgetApp(App):
             self.sms_status = "SMS import disabled."
             self.refresh()
             return
-        from android.permissions import Permission, request_permissions
-
         content = BoxLayout(orientation="vertical", padding=dp(10), spacing=dp(6))
         message = text(
             "Read the last 30 days of SMS to find payment alerts. "
@@ -363,22 +377,57 @@ class BudgetApp(App):
 
         def enable():
             dialog.dismiss()
-            request_permissions([Permission.READ_SMS], permission_result)
+            self.allow_sms()
+
+        content.add_widget(button("Allow SMS import", enable))
+        content.add_widget(button("Cancel", dialog.dismiss, palette["control"]))
+        dialog.open()
+
+    def allow_sms(self):
+        from android.permissions import Permission, check_permission, request_permissions
+        from jnius import autoclass
+
+        notifications = "android.permission.POST_NOTIFICATIONS"
+        sdk = autoclass("android.os.Build$VERSION").SDK_INT
 
         def permission_result(_, results):
             def finish(_):
-                if all(results) and results:
+                if check_permission(Permission.READ_SMS):
                     self.sms_opt_in.touch()
                     self.sync_sms()
+                    if not check_permission(Permission.RECEIVE_SMS):
+                        self.sms_status = "New SMS import needs permission for background delivery."
+                    if sdk >= 33 and not check_permission(notifications):
+                        request_permissions([notifications])
                 else:
                     self.sms_status = "Android did not grant SMS access."
                 self.refresh()
 
             Clock.schedule_once(finish)
 
-        content.add_widget(button("Allow SMS import", enable))
-        content.add_widget(button("Cancel", dialog.dismiss, palette["control"]))
-        dialog.open()
+        request_permissions([Permission.READ_SMS, Permission.RECEIVE_SMS], permission_result)
+
+    def check_background_imports(self, *_):
+        if self.locked or not self.sms_opt_in.exists():
+            return
+        try:
+            count = self.ledger.import_count()
+        except sqlite3.Error:
+            return
+        if count != self.import_count:
+            self.import_count = count
+            self.refresh()
+
+    def notify_sms_import(self):
+        from jnius import autoclass
+
+        receiver = autoclass("org.pbc.personalbudgetcontroller.PaymentSmsReceiver")
+        activity = autoclass("org.kivy.android.PythonActivity").mActivity
+        try:
+            receiver.notifyImported(activity)
+        except Exception:
+            # The ledger entry remains saved even if Android suppresses the notification.
+            pass
 
     def on_pause(self):
         if self.pin_gate.enabled():
@@ -419,6 +468,8 @@ class BudgetApp(App):
                 try:
                     count = self.ledger.import_sms(rows)
                     if count:
+                        self.import_count = self.ledger.import_count()
+                        self.notify_sms_import()
                         self.sms_status = ("Imported {count} payment alerts.", count)
                     elif not isinstance(self.sms_status, tuple):
                         self.sms_status = "SMS import is on."
@@ -463,19 +514,25 @@ class BudgetApp(App):
             field.bind(text=update)
         update()
 
-    def show_available(self, content, personal_balance):
+    def free_money(self, personal_balance):
         today = date.today()
         rows, _, limits = self.ledger.snapshot(today.strftime("%Y-%m"))
         _, expenses = summarize(row for row in rows if row["date"] <= today.isoformat())
         unspent = sum(max(0, limit - expenses.get(category, 0)) for category, limit in limits)
-        reserved = self.prefs.get("outstanding", 0)
-        emergency = self.prefs.get("emergency_gap", 0)
-        free = available_money(personal_balance, unspent, reserved, emergency)
+        other_costs = self.prefs.get("outstanding", 0) + self.prefs.get("emergency_gap", 0)
+        reserved_goals = sum(goal["reserved"] for goal in self.ledger.goals())
+        free = available_money(personal_balance, unspent, other_costs, reserved_goals)
+        return free, unspent, other_costs, reserved_goals
+
+    def show_available(self, content, personal_balance):
+        free, unspent, other_costs, reserved_goals = self.free_money(personal_balance)
         panel = card(content)
         panel.add_widget(text("Estimated free money", 19))
         panel.add_widget(text(money(free), 26, height=38))
         panel.add_widget(text(f"{tr('Remaining budgets')}  {money(unspent)}", color=palette["muted"]))
-        panel.add_widget(text(f"{tr('Other bills and reserve gap')}  {money(reserved + emergency)}", color=palette["muted"]))
+        panel.add_widget(text(f"{tr('Other bills and reserve gap')}  {money(other_costs)}", color=palette["muted"]))
+        if reserved_goals:
+            panel.add_widget(text(f"{tr('Reserved for goals')}  {money(reserved_goals)}", color=palette["muted"]))
         if not self.prefs.get("cash_reviewed"):
             guidance = "Add unpaid bills and the amount still needed for your emergency savings before using this estimate."
         elif free:
@@ -484,6 +541,123 @@ class BudgetApp(App):
             guidance = "Suggestions only. Prioritize bills and emergency savings. Review the estimate when income or expenses change."
         panel.add_widget(text(guidance, 14, color=palette["muted"], height=76, wrap=True))
         panel.add_widget(button("Review bills and reserves", self.reserve_form))
+
+    def show_goals(self, content):
+        content.add_widget(button("+ Add goal", self.goal_form))
+        goals = self.ledger.goals()
+        if not goals:
+            card(content).add_widget(text("Plan a purchase or investment goal.", wrap=True, height=40))
+        personal, _ = self.ledger.balances(date.today())
+        reserved = sum(goal["reserved"] for goal in goals)
+        if reserved > max(personal, 0):
+            card(content).add_widget(text("Goal reservations exceed your personal balance.",
+                                         color=palette["negative"], wrap=True, height=50))
+        for goal in goals:
+            panel = card(content)
+            panel.add_widget(text(goal["title"], 19, bold=True, translate=False))
+            panel.add_widget(text(goal["kind"], color=palette["muted"]))
+            panel.add_widget(text(tr("{saved} reserved of {target}", saved=money(goal["reserved"]),
+                                     target=money(goal["target"])), height=40, wrap=True))
+            panel.add_widget(ProgressBar(max=goal["target"], value=goal["reserved"],
+                                         size_hint_y=None, height=dp(12)))
+            panel.add_widget(text(tr("{amount} left to save", amount=money(goal["target"] - goal["reserved"])),
+                                  height=32))
+            panel.add_widget(button("Edit goal", lambda goal=goal: self.goal_form(goal)))
+
+    def goal_form(self, goal=None):
+        name = input_field(text=goal["title"] if goal else "", multiline=False)
+        kind = select(text=goal["kind"] if goal else "Purchase", values=("Purchase", "Investment"))
+        target = input_field(text=str(Decimal(goal["target"]).scaleb(-2)) if goal else "", multiline=False)
+        reserved = input_field(text=str(Decimal(goal["reserved"]).scaleb(-2)) if goal else "", multiline=False)
+
+        def save_goal():
+            value = normalized_amount(reserved.text)
+            set_aside = 0 if value in ("", "0", "0.00") else piastres(value)
+            self.ledger.save_goal(name.text, kind.text, piastres(normalized_amount(target.text)),
+                                  set_aside, goal["id"] if goal else None)
+
+        self.form("Edit goal" if goal else "New goal",
+                  [("Goal name", name), ("Goal type", kind), ("Target amount in EGP", target),
+                   ("Already set aside in EGP", reserved)], save_goal,
+                  (lambda: self.ledger.remove_goal(goal["id"])) if goal else None,
+                  delete_title="Delete this goal?", delete_label="Delete goal", keep_label="Keep goal")
+
+    def show_chat(self, content, root):
+        intro = card(content)
+        intro.add_widget(text("Ask about your ledger", 19, bold=True))
+        intro.add_widget(text("Get a brief, or ask about balance, cash flow, expenses, goals, or money available.",
+                              14, palette["muted"], 55, wrap=True))
+        toolbar = BoxLayout(size_hint_y=None, height=dp(46), spacing=dp(8))
+        period = select(text=self.chat_period, values=PERIODS, size_hint_y=None, height=dp(46))
+        period.bind(text=lambda _, value: setattr(self, "chat_period", value))
+        arrange(toolbar, period, button("Give me a brief", lambda: submit("Cash flow")))
+        intro.add_widget(toolbar)
+        for question, response in self.chat_messages:
+            prompt = card(content, palette["control"])
+            prompt.add_widget(text(question, 15, height=45, wrap=True, translate=False))
+            reply = card(content)
+            reply.add_widget(text(response, 14, height=130, wrap=True))
+        composer = BoxLayout(size_hint_y=None, height=dp(46), spacing=dp(7))
+        question = input_field(hint_text="Ask about your money", multiline=False)
+        send = button("Ask", lambda: submit(question.text))
+        send.size_hint_x = None
+        send.width = dp(68)
+        arrange(composer, question, send)
+        root.add_widget(composer)
+
+        def submit(query):
+            query = query.strip()[:240]
+            if not query:
+                return
+            labels = {category: (category, tr(category)) for category in CATEGORIES}
+            result = answer_question(self.ledger, query, date.today(), self.chat_period, labels)
+            self.chat_messages.append((tr(query) if query == "Cash flow" else query, self.chat_answer(result, query)))
+            self.chat_messages = self.chat_messages[-16:]
+            self.refresh()
+            for widget in self.root_box.children:
+                if isinstance(widget, ScrollView):
+                    widget.scroll_y = 0
+                    break
+
+        question.bind(on_text_validate=lambda *_: submit(question.text))
+
+    def chat_answer(self, result, question=""):
+        if result.mode == "available":
+            query = question.casefold()
+            goal = next((goal for goal in self.ledger.goals() if goal["title"].casefold() in query), None)
+            if goal:
+                free, _, _, _ = self.free_money(result.personal)
+                remaining = goal["target"] - goal["reserved"]
+                return tr("{goal} needs {remaining} more. Based on this ledger, the gap after estimated free money is {gap}.",
+                          goal=goal["title"], remaining=money(remaining), gap=money(max(0, remaining - free)))
+            free, _, _, _ = self.free_money(result.personal)
+            return tr("Estimated free money: {amount}. Review planned bills and reserves before committing it.",
+                      amount=money(free))
+        if result.mode == "balance":
+            return tr("Personal balance: {amount}.", amount=money(result.personal))
+        if result.mode == "held":
+            return tr("Held for others: {amount}.", amount=money(result.held))
+        if result.mode == "goals":
+            goals = self.ledger.goals()
+            return tr("Goals: {count}. Reserved: {saved}. Still needed: {left}.", count=len(goals),
+                      saved=money(sum(goal["reserved"] for goal in goals)),
+                      left=money(sum(goal["target"] - goal["reserved"] for goal in goals)))
+        if result.mode == "help":
+            return tr("I can answer from your ledger. Try asking for this week's expenses, your balance, or a cash-flow brief.")
+        period = tr(result.period)
+        if result.mode == "category":
+            return tr("{category} spending ({period}): {amount}.",
+                      category=tr(result.category), period=period, amount=money(result.category_total))
+        if result.mode == "expenses":
+            return tr("Expenses ({period}): {amount}.", period=period, amount=money(result.expenses))
+        if result.mode == "income":
+            return tr("Income ({period}): {amount}.", period=period, amount=money(result.income))
+        summary = tr("Cash flow ({period}): income {income}; expenses {expenses}; net {net}.",
+                     period=period, income=money(result.income), expenses=money(result.expenses),
+                     net=money(result.income - result.expenses))
+        if result.top_category:
+            summary += " " + tr("Top spending category: {category}.", category=tr(result.top_category))
+        return summary
 
     def reserve_form(self):
         bills = input_field(text=str(Decimal(self.prefs.get("outstanding", 0)).scaleb(-2)), multiline=False)
@@ -594,7 +768,9 @@ class BudgetApp(App):
             except OSError:
                 complete("Could not save CSV.")
 
-    def form(self, title, fields, save, delete=None, add_tools=None, preserve_on_pause=False):
+    def form(self, title, fields, save, delete=None, add_tools=None, preserve_on_pause=False,
+             delete_title="Delete this transaction?", delete_label="Delete transaction",
+             keep_label="Keep transaction"):
         layout = BoxLayout(orientation="vertical", padding=(dp(13), dp(10)), spacing=dp(6), size_hint_y=None)
         layout.bind(minimum_height=layout.setter("height"))
         scroller = ScrollView(do_scroll_x=False)
@@ -637,7 +813,7 @@ class BudgetApp(App):
         if delete:
             def confirm():
                 dialog = BoxLayout(orientation="vertical", padding=dp(8), spacing=dp(6))
-                warning = self.dialog("Delete this transaction?", dialog, size_hint=(.85, None), height=dp(156))
+                warning = self.dialog(delete_title, dialog, size_hint=(.85, None), height=dp(156))
 
                 def remove():
                     delete()
@@ -645,11 +821,11 @@ class BudgetApp(App):
                     popup.dismiss()
                     self.refresh()
 
-                dialog.add_widget(button("Keep transaction", warning.dismiss, palette["control"], palette["ink"]))
-                dialog.add_widget(button("Delete transaction", remove, palette["negative"]))
+                dialog.add_widget(button(keep_label, warning.dismiss, palette["control"], palette["ink"]))
+                dialog.add_widget(button(delete_label, remove, palette["negative"]))
                 warning.open()
 
-            layout.add_widget(button("Delete transaction", confirm, palette["negative"]))
+            layout.add_widget(button(delete_label, confirm, palette["negative"]))
         popup.open()
 
     def transaction_form(self, row=None):
