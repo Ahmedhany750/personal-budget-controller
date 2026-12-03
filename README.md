@@ -1,0 +1,33 @@
+# Personal Budget Controller
+
+An offline EGP budget app built in Python with Kivy and SQLite. It tracks dated income and expenses, transaction history, balance, and monthly category limits.
+
+## Desktop setup
+
+Install Python 3.12. Create a virtual environment and run its Python executable:
+
+```text
+python -m venv .venv
+python -m pip install -r requirements.txt
+python main.py
+python -m unittest discover -s tests
+```
+
+Activate the environment before the last three commands, or use `.venv\Scripts\python.exe` on Windows and `.venv/bin/python` on Linux explicitly.
+
+## Android build and installation
+
+Use Ubuntu or Ubuntu on WSL2 and keep the Git checkout on the Linux filesystem. Follow the [Buildozer installation guide](https://github.com/kivy/buildozer/blob/master/docs/source/installation.rst) for OpenJDK and Linux dependencies. Run `buildozer -v android debug`. Buildozer provisions the Android SDK and NDK and places the APK in `bin/`. Copy the debug APK to an Android device with API 24 or newer and an ARM64 processor.
+
+On the phone, record EGP 100 in income, EGP 25.50 in Food expenses, and set a Food budget of EGP 50 for the same month. Expect a balance of EGP 74.50 and EGP 24.50 remaining in the budget. Reopen the app and confirm both entries persist.
+
+## Design references
+
+- [Money Manager](https://help.realbyteapps.com/hc/en-us/articles/360046150874-Home-tab) informed the monthly history navigation.
+- [Wallet by BudgetBakers](https://budgetbakers.com/en/products/wallet/) informed the cash-flow summary and budget tracking.
+- [Actual Budget](https://actualbudget.org/docs/getting-started/envelope-budgeting/) informed the category spending limits.
+
+## Status
+
+See [the development log](DEVELOPMENT_LOG.md) for completed work and open checks.
+
