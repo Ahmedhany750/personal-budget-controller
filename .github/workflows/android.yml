@@ -26,20 +26,28 @@ jobs:
           python -m pip install buildozer==1.6.0 setuptools cython==0.29.34 arabic-reshaper==3.0.0 python-bidi==0.4.2
       - name: Test application logic
         run: python -m unittest discover -s tests -v
-      - name: Prepare Android SDK
+      - name: Prepare preinstalled Android SDK
         shell: bash
         run: |
           sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-          if [[ ! -e "$ANDROID_HOME/tools/bin/sdkmanager" ]]; then
-            mkdir -p "$ANDROID_HOME/tools/bin"
-            ln -s "$sdkmanager" "$ANDROID_HOME/tools/bin/sdkmanager"
+          ndk="$ANDROID_HOME/ndk/29.0.14206865"
+          ndk_version=29
+          if [[ ! -d "$ndk" ]]; then
+            ndk="$ANDROID_HOME/ndk/27.3.13750724"
+            ndk_version=27d
           fi
-          "$ANDROID_HOME/tools/bin/sdkmanager" --version
-          set +o pipefail
-          yes | "$sdkmanager" --licenses >/dev/null
-          set -o pipefail
-          "$sdkmanager" 'platforms;android-35' 'build-tools;35.0.0' 'ndk;28.2.13676358'
-          sed -i "/^android.api =/a android.sdk_path = $ANDROID_HOME\nandroid.ndk_path = $ANDROID_HOME/ndk/28.2.13676358\nandroid.ndk = 28c\nandroid.skip_update = True" buildozer.spec
+          test -f "$ndk/source.properties"
+          test -f "$ANDROID_HOME/platforms/android-35/android.jar"
+          mkdir -p "$ANDROID_HOME/tools/bin"
+          if [[ ! -e "$ANDROID_HOME/tools/bin/sdkmanager" ]]; then
+            {
+              printf '%s\n' '#!/usr/bin/env bash'
+              printf '%s\n' 'args=()' 'for arg in "$@"; do' '  if [[ "$arg" == "--list" ]]; then arg="--list_installed"; fi' '  args+=("$arg")' 'done'
+              printf 'exec %q "${args[@]}"\n' "$sdkmanager"
+            } > "$ANDROID_HOME/tools/bin/sdkmanager"
+            chmod +x "$ANDROID_HOME/tools/bin/sdkmanager"
+          fi
+          sed -i "/^android.api =/a android.sdk_path = $ANDROID_HOME\nandroid.ndk_path = $ndk\nandroid.ndk = $ndk_version\nandroid.skip_update = True" buildozer.spec
       - name: Build debug APK
         run: buildozer -v android debug
       - uses: actions/upload-artifact@v4
