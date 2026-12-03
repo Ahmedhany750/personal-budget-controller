@@ -1,0 +1,31 @@
+name: Android startup check
+on: workflow_dispatch
+permissions:
+  actions: read
+  contents: read
+jobs:
+  launch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: personal-budget-controller-debug
+          run-id: 47149171043
+          github-token: ${{ github.token }}
+          path: apk
+      - name: Enable emulator acceleration
+        run: sudo chmod a+rw /dev/kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          script: |
+            adb shell getprop ro.product.cpu.abilist
+            adb install apk/*.apk
+            adb logcat -c
+            adb shell monkey -p org.pbc.personalbudgetcontroller 1
+            sleep 25
+            adb logcat -d -s python AndroidRuntime libc
+            adb shell pidof org.pbc.personalbudgetcontroller
