@@ -20,7 +20,9 @@ jobs:
           set -eu
           apk=$(realpath apk/*.apk)
           mkdir -p lib/arm64-v8a runtime stdlib
-          unzip -p "$apk" lib/arm64-v8a/libpybundle.so | tar -xz -C runtime
+          unzip -p "$apk" lib/arm64-v8a/libpybundle.so | tar -xzf - -C runtime
+          chmod -R u+rwX runtime
+          find runtime -type d -exec chmod u+rwx {} \;
           unzip -q runtime/_python_bundle/stdlib.zip -d stdlib
           (cd stdlib && zip -q -0 -r ../stdlib.zip .)
           mv stdlib.zip runtime/_python_bundle/stdlib.zip
