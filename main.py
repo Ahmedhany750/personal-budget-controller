@@ -30,6 +30,7 @@ from ui import (
 )
 
 from voice_entry import LANGUAGES, dictate, parse_draft
+from security import PinGate, normalized_pin, valid_pin
 from locale_ui import LANGUAGE_NAMES, VOICE_DEFAULT, display, month_caption, normalized_amount, rtl, set_language, translate as tr
 
 CATEGORIES = ("Food", "Transport", "Housing", "Bills", "Health", "Shopping", "Salary", "Other")
@@ -51,6 +52,10 @@ class BudgetApp(App):
         set_language(self.prefs.get("language", "en"))
         self.apply_theme()
         self.ledger = Ledger(path / "ledger.sqlite3")
+        self.pin_gate = PinGate(path / "security.sqlite3")
+        self.locked = self.pin_gate.enabled()
+        self.paused_editor = None
+        self.active_editor = None
         self.sms_opt_in = path / "sms-enabled"
         self.sms_running = False
         self.sms_status = ""
@@ -138,6 +143,9 @@ class BudgetApp(App):
         self.refresh()
 
     def refresh(self):
+        if self.locked:
+            self.show_lock_screen()
+            return
         root = self.root_box
         root.clear_widgets()
         heading = BoxLayout(size_hint_y=None, height=dp(46), spacing=dp(8))
@@ -206,6 +214,11 @@ class BudgetApp(App):
             content.add_widget(text("Recent activity", 19, bold=True))
             self.show_rows(content, rows[:5], "No transactions this month.")
             self.show_available(content, balance)
+            security = card(content)
+            security.add_widget(text("App security", 19, bold=True))
+            security.add_widget(button("Manage PIN" if self.pin_gate.enabled() else "Set app PIN", self.pin_settings))
+            if self.pin_gate.enabled():
+                security.add_widget(button("Lock now", self.lock_app, palette["control"], palette["ink"]))
             if platform == "android":
                 sms_label = "Disable SMS import" if self.sms_opt_in.exists() else "Enable SMS import"
                 content.add_widget(button(sms_label, self.toggle_sms))
@@ -243,6 +256,95 @@ class BudgetApp(App):
             root.add_widget(button("+ Add transaction", self.transaction_form))
         root.add_widget(navigation(("Overview", "History", "Budgets", "Insights"), self.page, self.switch))
 
+    def pin_input(self):
+        return input_field(multiline=False, password=True, input_type="number",
+                           write_tab=False, size_hint_y=None, height=dp(44), hint_text="Six-digit PIN")
+
+    def lock_app(self, resume_editor=False):
+        if self.locked or not self.pin_gate.enabled():
+            return
+        self.paused_editor = self.active_editor if resume_editor else None
+        self.locked = True
+        for child in list(Window.children):
+            if isinstance(child, Popup):
+                child.dismiss(force=True, animation=False)
+        self.refresh()
+
+    def show_lock_screen(self):
+        root = self.root_box
+        root.clear_widgets()
+        root.add_widget(BoxLayout(size_hint_y=.4))
+        panel = card(root, gradient=True)
+        panel.add_widget(Image(source=str(Path(__file__).parent / "icon.png"), size_hint_y=None,
+                               height=dp(58), fit_mode="contain"))
+        panel.add_widget(text("App locked", 23, WHITE, 36, bold=True, align="center"))
+        panel.add_widget(text("Enter your six-digit PIN to continue.", 13, WHITE, 35, wrap=True, align="center"))
+        pin = self.pin_input()
+        panel.add_widget(pin)
+        status = text("", 13, WHITE, 37, wrap=True, align="center")
+        panel.add_widget(status)
+
+        def unlock():
+            success, wait = self.pin_gate.verify(pin.text)
+            pin.text = ""
+            if not success:
+                show_text(status, tr("Try again in {seconds} seconds.", seconds=wait) if wait else "Incorrect PIN.")
+                return
+            self.locked = False
+            self.refresh()
+            editor, self.paused_editor = self.paused_editor, None
+            if editor:
+                self.active_editor = editor
+                editor.open()
+            if platform == "android":
+                self.sync_sms()
+
+        pin.bind(on_text_validate=lambda *_: unlock())
+        panel.add_widget(button("Unlock", unlock))
+        root.add_widget(BoxLayout(size_hint_y=.6))
+
+    def pin_settings(self):
+        if not self.pin_gate.enabled():
+            self.new_pin_form()
+            return
+        current = self.pin_input()
+        panel = BoxLayout(orientation="vertical", padding=dp(12), spacing=dp(7))
+        panel.add_widget(text("Current PIN", 13, height=24))
+        panel.add_widget(current)
+        status = text("", 13, palette["negative"], 28)
+        panel.add_widget(status)
+        popup = self.dialog("Manage PIN", panel, size_hint=(.89, None), height=dp(264))
+
+        def authorize(remove=False):
+            success, wait = self.pin_gate.verify(current.text)
+            current.text = ""
+            if not success:
+                show_text(status, tr("Try again in {seconds} seconds.", seconds=wait) if wait else "Incorrect PIN.")
+                return
+            popup.dismiss()
+            if remove:
+                self.pin_gate.disable()
+                self.refresh()
+            else:
+                self.new_pin_form()
+
+        panel.add_widget(button("Change PIN", authorize))
+        panel.add_widget(button("Remove PIN", lambda: authorize(remove=True), palette["control"], palette["ink"]))
+        popup.open()
+
+    def new_pin_form(self):
+        first = self.pin_input()
+        second = self.pin_input()
+
+        def save():
+            if not valid_pin(first.text):
+                raise ValueError("Enter exactly six digits.")
+            if normalized_pin(first.text) != normalized_pin(second.text):
+                raise ValueError("PINs do not match.")
+            self.pin_gate.set_pin(first.text)
+
+        self.form("Set app PIN", [("New PIN", first), ("Confirm PIN", second)], save)
+
     def toggle_sms(self):
         if self.sms_opt_in.exists():
             self.sms_opt_in.unlink()
@@ -279,6 +381,8 @@ class BudgetApp(App):
         dialog.open()
 
     def on_pause(self):
+        if self.pin_gate.enabled():
+            self.lock_app(resume_editor=True)
         return True
 
     def on_resume(self):
@@ -286,7 +390,7 @@ class BudgetApp(App):
             self.sync_sms()
 
     def sync_sms(self, *_):
-        if self.sms_running or not self.sms_opt_in.exists():
+        if self.locked or self.sms_running or not self.sms_opt_in.exists():
             return
         from android.permissions import Permission, check_permission
 
@@ -306,7 +410,7 @@ class BudgetApp(App):
 
         def finish(rows):
             self.sms_running = False
-            if not self.sms_opt_in.exists():
+            if self.locked or not self.sms_opt_in.exists():
                 return
             count = 0
             if rows is None:
@@ -490,7 +594,7 @@ class BudgetApp(App):
             except OSError:
                 complete("Could not save CSV.")
 
-    def form(self, title, fields, save, delete=None, add_tools=None):
+    def form(self, title, fields, save, delete=None, add_tools=None, preserve_on_pause=False):
         layout = BoxLayout(orientation="vertical", padding=(dp(13), dp(10)), spacing=dp(6), size_hint_y=None)
         layout.bind(minimum_height=layout.setter("height"))
         scroller = ScrollView(do_scroll_x=False)
@@ -501,6 +605,14 @@ class BudgetApp(App):
                                                           + (50 if delete else 0) + (84 if add_tools else 0))))
         if add_tools:
             add_tools(layout)
+        if preserve_on_pause:
+            self.active_editor = popup
+
+            def clear_editor(*_):
+                if self.active_editor is popup:
+                    self.active_editor = None
+
+            popup.bind(on_dismiss=clear_editor)
         for label, field in fields:
             layout.add_widget(text(label, 13, color=palette["muted"], height=20, bold=True))
             field.size_hint_y = None
@@ -609,7 +721,8 @@ class BudgetApp(App):
                   ("Date (YYYY-MM-DD)", day), ("Amount in EGP", amount), ("Ownership", ownership)]
         self.form("Edit transaction" if row else "New transaction", fields, save,
                   (lambda: self.ledger.delete(row["id"])) if row else None,
-                  add_tools=voice_tools if platform == "android" and row is None else None)
+                  add_tools=voice_tools if platform == "android" and row is None else None,
+                  preserve_on_pause=True)
 
     def budget_form(self):
         category = select(text="Food", values=CATEGORIES)

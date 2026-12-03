@@ -21,3 +21,5 @@
 - Version 0.7.0 adds a persistent English, Egyptian Arabic, and French language selector, localized CSV labels, and a right-to-left Arabic layout.
 - Replaced the launcher mark and updated navigation symbols using the supplied line-icon reference.
 - Fourteen tests passed. A Windows preview verified Arabic, French, the language picker, and the translated transaction editor. Android installation and voice verification remain open.
+- Version 0.8.0 adds a localized setup and lock screen with six-digit PIN verification, a persistent attempt delay, and automatic locking on the Android pause lifecycle.
+- The desktop smoke test verified PIN setup, masking, pause locking, incorrect-PIN handling, and restoring the editor after unlock. Android lifecycle behavior remains to be verified on-device.

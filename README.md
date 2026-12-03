@@ -58,3 +58,7 @@ In a new transaction, choose English, Egyptian Arabic, or French, then tap **Spe
 Use the globe in the header to switch between English, Egyptian Arabic, and French. The language applies to screens, forms, report captions, filters, and CSV column headings. Arabic uses a mirrored layout and an embedded Noto Sans Arabic font. Language switching keeps existing transactions and notes intact. The app uses the selected language as the initial choice for Android voice entry.
 
 The custom launcher mark combines a lime trend line and ledger bars on a deep teal background. The icon appears in the app header and in Buildozer launcher assets. The font license is included in assets/OFL.txt.
+
+## App PIN
+
+In Overview, scroll to App security and choose Set app PIN. You can lock immediately from that section. If enabled, the PIN is required at launch and after Android pauses the app. Change or remove it with the current PIN. Five incorrect attempts trigger a 30-second delay that survives reopening. The local app lock does not encrypt the SQLite ledger.

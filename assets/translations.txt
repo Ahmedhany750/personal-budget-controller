@@ -144,3 +144,20 @@ Thu|jeu.|خميس
 Fri|ven.|جمعة
 Sat|sam.|سبت
 Sun|dim.|حد
+App security|Sécurité de l’application|أمان التطبيق
+Manage PIN|Gérer le code PIN|إدارة الرقم السري
+Set app PIN|Créer un code PIN|اعمل رقم سري للتطبيق
+Lock now|Verrouiller|اقفل دلوقتي
+Six-digit PIN|Code PIN à six chiffres|رقم سري من ست أرقام
+App locked|Application verrouillée|التطبيق مقفول
+Enter your six-digit PIN to continue.|Saisissez votre code PIN à six chiffres.|اكتب الرقم السري المكوّن من ست أرقام علشان تكمل.
+Try again in {seconds} seconds.|Réessayez dans {seconds} secondes.|جرّب تاني بعد {seconds} ثانية.
+Incorrect PIN.|Code PIN incorrect.|الرقم السري غلط.
+Unlock|Déverrouiller|افتح التطبيق
+Current PIN|Code PIN actuel|الرقم السري الحالي
+Change PIN|Modifier le code PIN|غيّر الرقم السري
+Remove PIN|Supprimer le code PIN|شيل الرقم السري
+Enter exactly six digits.|Saisissez exactement six chiffres.|اكتب ست أرقام بالظبط.
+PINs do not match.|Les codes PIN ne correspondent pas.|الرقمين السريين مش زي بعض.
+New PIN|Nouveau code PIN|الرقم السري الجديد
+Confirm PIN|Confirmer le code PIN|أكد الرقم السري
