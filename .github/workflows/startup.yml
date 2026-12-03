@@ -27,10 +27,13 @@ jobs:
             adb logcat -c
             adb shell monkey -p org.pbc.personalbudgetcontroller 1
             sleep 120
+            adb logcat -d -s python AndroidRuntime libc | tail -180 > startup.log
             adb exec-out screencap -p > dashboard.png
             adb shell pidof org.pbc.personalbudgetcontroller
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: dashboard
-          path: dashboard.png
+          path: |
+            dashboard.png
+            startup.log
