@@ -29,7 +29,7 @@ def chart_buckets(rows, start, end, period):
         labels = [start.strftime("%a")]
     totals = defaultdict(lambda: [0, 0])
     for row in rows:
-        if row["held"]:
+        if row["held"] or ("needs_review" in row.keys() and row["needs_review"]):
             continue
         day = date.fromisoformat(row["date"])
         if not start <= day <= end:

@@ -26,3 +26,10 @@
 - Version 0.9.0 adds purchase and investment goals, an offline ledger question-and-answer screen, and Android event-triggered payment imports with generic notifications.
 - Eighteen Python tests passed. Desktop smoke verified a purchase goal, an affordability answer, and a ledger brief. The native receiver compiled against Android API 35 and passed synthetic parser checks. On-device SMS delivery and notification timing remain open.
 - Version 0.9.1 adds a localized Feedback screen that opens a user-reviewed email draft. Disabled Android app backup for the local financial ledger.
+
+### December 3 Android verification and ledger changes
+
+- The [0.9.2 debug APK build](https://github.com/Ahmedhany750/personal-budget-controller/actions/runs/47189721630) packaged the Python standard library and linked native modules to the interpreter. The [Android 15 startup test](https://github.com/Ahmedhany750/personal-budget-controller/actions/runs/47193859485) reached the Kivy main loop and captured the Overview dashboard.
+- The [Android 11 emulator test](https://github.com/Ahmedhany750/personal-budget-controller/actions/runs/47192818995) exited during startup. Physical-device verification remains open. The hosted 0.9.1 and 0.9.2 debug APKs have different signing certificates, so Android blocks an in-place upgrade between them.
+- Source changes after the tested APK add income and expense shortcuts, transaction review comments, review status in CSV exports, and Android screen capture protection when the PIN is enabled. Flagged amounts are excluded from balance and report calculations until the entry is included again.
+- All 21 existing Python tests passed locally with these source changes. Android verification of these newer controls remains open.

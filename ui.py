@@ -235,6 +235,8 @@ def transaction_row(row, callback):
     names = BoxLayout(orientation="vertical")
     names.add_widget(text(row["note"], 15, height=25, bold=True, translate=False))
     detail = tr("Held for others" if row["held"] else row["category"])
+    if row["needs_review"]:
+        detail = tr("Needs review")
     stamp = row["date"][5:]
     if row["sender"]:
         from datetime import datetime

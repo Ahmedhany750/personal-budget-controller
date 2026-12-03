@@ -58,6 +58,21 @@ class Ledger:
             if "held" not in columns:
                 db.execute("ALTER TABLE transactions ADD COLUMN held INTEGER NOT NULL DEFAULT 0 CHECK (held IN (0,1))")
 
+            if "needs_review" not in columns:
+                db.execute("ALTER TABLE transactions ADD COLUMN needs_review INTEGER NOT NULL DEFAULT 0 CHECK (needs_review IN (0,1))")
+            if "review_note" not in columns:
+                db.execute("ALTER TABLE transactions ADD COLUMN review_note TEXT NOT NULL DEFAULT ''")
+
+    def review_entry(self, entry_id, note, flagged):
+        note = note.strip()
+        if flagged and not note:
+            raise ValueError("Enter a comment explaining what is wrong.")
+        with closing(sqlite3.connect(self.path)) as db, db:
+            result = db.execute("UPDATE transactions SET needs_review=?,review_note=? WHERE id=?",
+                                (int(flagged), note, entry_id))
+            if result.rowcount != 1:
+                raise ValueError("This transaction is no longer available.")
+
     def save(self, day, note, category, amount, entry_id=None, held=False):
         day = date.fromisoformat(day.strip()).isoformat()
         note = note.strip()
@@ -145,7 +160,7 @@ class Ledger:
                    LEFT JOIN sms_imports s ON s.transaction_id=t.id
                    WHERE substr(t.date,1,7)=? ORDER BY t.date DESC,t.id DESC""", (month,)
             ))
-            balance = db.execute("SELECT coalesce(sum(amount),0) FROM transactions WHERE held=0").fetchone()[0]
+            balance = db.execute("SELECT coalesce(sum(amount),0) FROM transactions WHERE held=0 AND needs_review=0").fetchone()[0]
             limits = list(db.execute(
                 "SELECT category,limit_amount FROM budgets WHERE month=? ORDER BY category", (month,)
             ))
@@ -168,7 +183,7 @@ class Ledger:
             return tuple(db.execute(
                 """SELECT coalesce(sum(CASE WHEN held=0 THEN amount END),0),
                           coalesce(sum(CASE WHEN held=1 THEN amount END),0)
-                   FROM transactions WHERE date <= ?""", (through.isoformat(),)
+                   FROM transactions WHERE date <= ? AND needs_review=0""", (through.isoformat(),)
             ).fetchone())
 
 
@@ -176,7 +191,7 @@ def summarize(rows):
     income = 0
     expenses = defaultdict(int)
     for row in rows:
-        if "held" in row.keys() and row["held"]:
+        if ("held" in row.keys() and row["held"]) or ("needs_review" in row.keys() and row["needs_review"]):
             continue
         if row["amount"] > 0:
             income += row["amount"]
@@ -191,5 +206,5 @@ def filter_history(rows, query="", category="All categories", direction="All typ
         row for row in rows
         if (category == "All categories" or row["category"] == category)
         and (direction == "All types" or (row["amount"] > 0) == (direction == "Income"))
-        and (not query or any(query in row[key].casefold() for key in ("note", "category", "date")))
+        and (not query or any(query in row[key].casefold() for key in ("note", "category", "date", "review_note") if key in row.keys()))
     ]

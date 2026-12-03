@@ -10,14 +10,17 @@ from locale_ui import translate as tr
 def transaction_csv(rows):
     stream = StringIO(newline="")
     writer = csv.writer(stream)
-    writer.writerow([tr(label) for label in ("Date", "Description", "Category", "Amount (EGP)", "Ownership", "SMS sender", "SMS received")])
+    writer.writerow([tr(label) for label in ("Date", "Description", "Category", "Amount (EGP)", "Ownership", "SMS sender", "SMS received", "Review status", "Review comment")])
     for row in rows:
-        fields = [row["note"], tr(row["category"]), row["sender"] or ""]
+        comment = row["review_note"] if "review_note" in row.keys() else ""
+        flagged = "needs_review" in row.keys() and row["needs_review"]
+        fields = [row["note"], tr(row["category"]), row["sender"] or "", comment]
         safe = [("'" + value) if value.lstrip().startswith(("=", "+", "-", "@")) else value for value in fields]
         received = datetime.fromtimestamp(row["received_ms"] / 1000).isoformat(timespec="seconds") if row["received_ms"] is not None else ""
         writer.writerow([
             row["date"], safe[0], safe[1], f"{Decimal(row['amount']).scaleb(-2):.2f}",
             tr("Held for others" if row["held"] else "Personal"), safe[2], received,
+            tr("Needs review" if flagged else "Included"), safe[3],
         ])
     return stream.getvalue().encode("utf-8-sig")
 

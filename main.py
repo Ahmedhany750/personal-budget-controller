@@ -56,6 +56,7 @@ class BudgetApp(App):
         self.ledger = Ledger(path / "ledger.sqlite3")
         self.pin_gate = PinGate(path / "security.sqlite3")
         self.locked = self.pin_gate.enabled()
+        self.set_window_privacy(self.locked)
         self.paused_editor = None
         self.active_editor = None
         self.sms_opt_in = path / "sms-enabled"
@@ -270,11 +271,12 @@ class BudgetApp(App):
                 panel.add_widget(text(tr("{amount} " + status, amount=money(abs(remaining))), color=palette["accent"] if remaining >= 0 else palette["negative"]))
         elif self.page == "History":
             if self.history_range:
-                rows = [row for row in self.ledger.rows_between(*self.history_range) if not row["held"]]
+                rows = [row for row in self.ledger.rows_between(*self.history_range)
+                        if not row["held"] and not row["needs_review"]]
             self.show_history(content, rows)
-            root.add_widget(button("+ Add transaction", self.transaction_form))
+            root.add_widget(self.money_actions())
         if self.page == "Overview":
-            root.add_widget(button("+ Add transaction", self.transaction_form))
+            root.add_widget(self.money_actions())
         root.add_widget(navigation(("Overview", "History", "Budgets", "Insights"), self.page, self.switch))
 
     def feedback_form(self):
@@ -294,14 +296,38 @@ class BudgetApp(App):
                 show_text(status, str(error))
                 return
             try:
-                if open_email(uri, platform):
-                    return
+                opened = open_email(uri, platform)
             except Exception:
-                pass
-            show_text(status, "No email app could open the draft.")
+                opened = False
+            if not opened:
+                show_text(status, "No email app could open the draft.")
 
         panel.add_widget(button("Open email draft", draft))
         popup.open()
+
+    def money_actions(self):
+        bar = BoxLayout(size_hint_y=None, height=dp(46), spacing=dp(8))
+        arrange(bar, button("Add money", lambda: self.transaction_form(direction="Income")),
+                button("Remove money", lambda: self.transaction_form(direction="Expense"),
+                       palette["control"], palette["ink"]))
+        return bar
+
+    def set_window_privacy(self, enabled):
+        if platform != "android":
+            return
+        from android.runnable import run_on_ui_thread
+        from jnius import autoclass
+
+        @run_on_ui_thread
+        def apply():
+            activity = autoclass("org.kivy.android.PythonActivity").mActivity
+            flag = autoclass("android.view.WindowManager$LayoutParams").FLAG_SECURE
+            if enabled:
+                activity.getWindow().addFlags(flag)
+            else:
+                activity.getWindow().clearFlags(flag)
+
+        apply()
 
     def pin_input(self):
         return input_field(multiline=False, password=True, input_type="number",
@@ -371,6 +397,7 @@ class BudgetApp(App):
             popup.dismiss()
             if remove:
                 self.pin_gate.disable()
+                self.set_window_privacy(False)
                 self.refresh()
             else:
                 self.new_pin_form()
@@ -389,6 +416,7 @@ class BudgetApp(App):
             if normalized_pin(first.text) != normalized_pin(second.text):
                 raise ValueError("PINs do not match.")
             self.pin_gate.set_pin(first.text)
+            self.set_window_privacy(True)
 
         self.form("Set app PIN", [("New PIN", first), ("Confirm PIN", second)], save)
 
@@ -457,8 +485,9 @@ class BudgetApp(App):
         try:
             receiver.notifyImported(activity)
         except Exception:
-            # The ledger entry remains saved even if Android suppresses the notification.
-            pass
+            self.sms_status = "Payment saved. Notification is unavailable."
+            return False
+        return True
 
     def on_pause(self):
         if self.pin_gate.enabled():
@@ -500,8 +529,8 @@ class BudgetApp(App):
                     count = self.ledger.import_sms(rows)
                     if count:
                         self.import_count = self.ledger.import_count()
-                        self.notify_sms_import()
-                        self.sms_status = ("Imported {count} payment alerts.", count)
+                        if self.notify_sms_import():
+                            self.sms_status = ("Imported {count} payment alerts.", count)
                     elif not isinstance(self.sms_status, tuple):
                         self.sms_status = "SMS import is on."
                 except sqlite3.Error:
@@ -859,8 +888,17 @@ class BudgetApp(App):
             layout.add_widget(button(delete_label, confirm, palette["negative"]))
         popup.open()
 
-    def transaction_form(self, row=None):
-        kind = select(text="Income" if row and row["amount"] > 0 else "Expense", values=("Expense", "Income"))
+    def entry_review_form(self, row):
+        comment = input_field(text=row["review_note"], multiline=True)
+        status = select(text="Needs review" if row["needs_review"] else "Included",
+                        values=("Needs review", "Included"))
+        self.form("Review transaction", [("Review status", status), ("Review comment", comment)],
+                  lambda: self.ledger.review_entry(row["id"], comment.text, status.text == "Needs review"))
+
+    def transaction_form(self, row=None, direction="Expense"):
+        if row:
+            direction = "Income" if row["amount"] > 0 else "Expense"
+        kind = select(text=direction, values=("Expense", "Income"))
         note = input_field(text=row["note"] if row else "", multiline=False, write_tab=False)
         category = select(text=row["category"] if row else "Other", values=CATEGORIES)
         ownership = select(text="Held for someone else" if row and row["held"] else "Personal",
@@ -926,9 +964,22 @@ class BudgetApp(App):
 
         fields = [("Type", kind), ("Description", note), ("Category", category),
                   ("Date (YYYY-MM-DD)", day), ("Amount in EGP", amount), ("Ownership", ownership)]
-        self.form("Edit transaction" if row else "New transaction", fields, save,
+        def review_tools(layout):
+            def review():
+                editor = self.active_editor
+                if editor:
+                    editor.dismiss()
+                self.entry_review_form(row)
+
+            label = "Needs review" if row["needs_review"] else "Flag or comment"
+            layout.add_widget(button(label, review, palette["control"], palette["ink"]))
+            if row["review_note"]:
+                layout.add_widget(text(row["review_note"], 13, palette["muted"], 45,
+                                       wrap=True, translate=False))
+
+        self.form("Edit transaction" if row else ("Add money" if direction == "Income" else "Remove money"), fields, save,
                   (lambda: self.ledger.delete(row["id"])) if row else None,
-                  add_tools=voice_tools if platform == "android" and row is None else None,
+                  add_tools=review_tools if row else (voice_tools if platform == "android" else None),
                   preserve_on_pause=True)
 
     def budget_form(self):
