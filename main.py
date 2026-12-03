@@ -5,6 +5,10 @@ from pathlib import Path
 import sqlite3
 import json
 
+from kivy.config import Config
+
+Config.set("graphics", "multisamples", "4")
+
 from kivy.app import App
 from kivy.clock import Clock
 from kivy.utils import platform
@@ -15,8 +19,6 @@ from kivy.uix.label import Label
 from kivy.uix.popup import Popup
 from kivy.uix.progressbar import ProgressBar
 from kivy.uix.scrollview import ScrollView
-from kivy.uix.spinner import Spinner
-from kivy.uix.textinput import TextInput
 
 from ledger import Ledger, filter_history, piastres, summarize
 from sms_import import read_inbox
@@ -24,8 +26,10 @@ from csv_export import save_android, save_desktop, transaction_csv
 from reports import available_money, chart_buckets, period_bounds
 from ui import (
     CHART_COLORS, FlowChart, SpendingRing, WHITE, button, card, money, navigation,
-    palette, text, theme, transaction_row,
+    input_field, palette, select, text, theme, transaction_row, voice_button,
 )
+
+from voice_entry import LANGUAGES, dictate, parse_draft
 
 CATEGORIES = ("Food", "Transport", "Housing", "Bills", "Health", "Shopping", "Salary", "Other")
 PERIODS = ("Day", "Week", "Month", "Year")
@@ -309,12 +313,12 @@ class BudgetApp(App):
 
     def show_history(self, content, rows):
         controls = card(content)
-        search = TextInput(text=self.history_query, hint_text="Search description, category, or date",
+        search = input_field(text=self.history_query, hint_text="Search description, category, or date",
                            multiline=False, size_hint_y=None, height=dp(44))
         controls.add_widget(search)
         filters = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(6))
-        category = Spinner(text=self.history_category, values=("All categories",) + CATEGORIES)
-        direction = Spinner(text=self.history_type, values=("All types", "Income", "Expense"))
+        category = select(text=self.history_category, values=("All categories",) + CATEGORIES)
+        direction = select(text=self.history_type, values=("All types", "Income", "Expense"))
         filters.add_widget(category)
         filters.add_widget(direction)
         controls.add_widget(filters)
@@ -358,8 +362,8 @@ class BudgetApp(App):
         panel.add_widget(button("Review bills and reserves", self.reserve_form))
 
     def reserve_form(self):
-        bills = TextInput(text=str(Decimal(self.prefs.get("outstanding", 0)).scaleb(-2)), multiline=False)
-        reserve = TextInput(text=str(Decimal(self.prefs.get("emergency_gap", 0)).scaleb(-2)), multiline=False)
+        bills = input_field(text=str(Decimal(self.prefs.get("outstanding", 0)).scaleb(-2)), multiline=False)
+        reserve = input_field(text=str(Decimal(self.prefs.get("emergency_gap", 0)).scaleb(-2)), multiline=False)
 
         def amount(value):
             cleaned = value.strip()
@@ -466,16 +470,21 @@ class BudgetApp(App):
             except OSError:
                 complete("Could not save CSV.")
 
-    def form(self, title, fields, save, delete=None):
-        layout = BoxLayout(orientation="vertical", padding=dp(10), spacing=dp(5), size_hint_y=None)
+    def form(self, title, fields, save, delete=None, add_tools=None):
+        layout = BoxLayout(orientation="vertical", padding=(dp(13), dp(10)), spacing=dp(6), size_hint_y=None)
         layout.bind(minimum_height=layout.setter("height"))
         scroller = ScrollView(do_scroll_x=False)
         scroller.add_widget(layout)
-        error = text("", color=palette["negative"], height=32)
+        error = text("", 13, color=palette["negative"], height=36, wrap=True)
         popup = Popup(title=title, content=scroller, size_hint=(.94, None),
-                      height=min(Window.height * .91, dp(154 + 67 * len(fields) + (50 if delete else 0))))
+                      background="", background_color=palette["surface"], title_color=palette["ink"],
+                      title_size=dp(19), separator_color=palette["grid"],
+                      height=min(Window.height * .92, dp(158 + 72 * len(fields)
+                                                          + (50 if delete else 0) + (84 if add_tools else 0))))
+        if add_tools:
+            add_tools(layout)
         for label, field in fields:
-            layout.add_widget(text(label, color=WHITE, height=20))
+            layout.add_widget(text(label, 13, color=palette["muted"], height=20, bold=True))
             field.size_hint_y = None
             field.height = dp(42)
             layout.add_widget(field)
@@ -491,7 +500,7 @@ class BudgetApp(App):
             self.refresh()
 
         actions = BoxLayout(size_hint_y=None, height=dp(48), spacing=dp(6))
-        actions.add_widget(button("Cancel", popup.dismiss, palette["control"]))
+        actions.add_widget(button("Cancel", popup.dismiss, palette["control"], palette["ink"]))
         actions.add_widget(button("Save", submit))
         layout.add_widget(actions)
         if delete:
@@ -505,7 +514,7 @@ class BudgetApp(App):
                     popup.dismiss()
                     self.refresh()
 
-                dialog.add_widget(button("Keep transaction", warning.dismiss, palette["control"]))
+                dialog.add_widget(button("Keep transaction", warning.dismiss, palette["control"], palette["ink"]))
                 dialog.add_widget(button("Delete transaction", remove, palette["negative"]))
                 warning.open()
 
@@ -513,15 +522,59 @@ class BudgetApp(App):
         popup.open()
 
     def transaction_form(self, row=None):
-        kind = Spinner(text="Income" if row and row["amount"] > 0 else "Expense", values=("Expense", "Income"))
-        note = TextInput(text=row["note"] if row else "", multiline=False, write_tab=False)
-        category = Spinner(text=row["category"] if row else "Other", values=CATEGORIES)
-        ownership = Spinner(text="Held for someone else" if row and row["held"] else "Personal",
+        kind = select(text="Income" if row and row["amount"] > 0 else "Expense", values=("Expense", "Income"))
+        note = input_field(text=row["note"] if row else "", multiline=False, write_tab=False)
+        category = select(text=row["category"] if row else "Other", values=CATEGORIES)
+        ownership = select(text="Held for someone else" if row and row["held"] else "Personal",
                             values=("Personal", "Held for someone else"))
         default_date = date.today() if self.month.strftime("%Y-%m") == date.today().strftime("%Y-%m") else self.month
-        day = TextInput(text=row["date"] if row else default_date.isoformat(), multiline=False, write_tab=False)
-        amount = TextInput(text=f"{Decimal(abs(row['amount'])).scaleb(-2):.2f}" if row else "",
+        day = input_field(text=row["date"] if row else default_date.isoformat(), multiline=False, write_tab=False)
+        amount = input_field(text=f"{Decimal(abs(row['amount'])).scaleb(-2):.2f}" if row else "",
                            multiline=False, write_tab=False)
+
+        def voice_tools(layout):
+            status = text("Android speech services may process audio online.", 12,
+                          palette["muted"], height=31, wrap=True)
+            listening = False
+            language = select(
+                text=self.prefs.get("voice_language", "English"), values=tuple(LANGUAGES),
+                size_hint_y=None, height=dp(44)
+            )
+
+            def launch():
+                nonlocal listening
+                if listening:
+                    return
+                listening = True
+                status.text = "Waiting for speech…"
+
+                def heard(transcript, error):
+                    def apply(_):
+                        nonlocal listening
+                        listening = False
+                        if error:
+                            status.text = error
+                            return
+                        draft = parse_draft(transcript)
+                        note.text = draft.description
+                        if draft.kind:
+                            kind.text = draft.kind
+                        if draft.amount:
+                            amount.text = draft.amount
+                        if draft.day:
+                            day.text = draft.day.isoformat()
+                        status.text = "Review the draft before saving."
+                    Clock.schedule_once(apply)
+
+                self.update_preferences(voice_language=language.text)
+                dictate(language.text, heard)
+
+            controls = BoxLayout(size_hint_y=None, height=dp(46), spacing=dp(8))
+            controls.add_widget(voice_button(launch))
+            language.size_hint_x = .75
+            controls.add_widget(language)
+            layout.add_widget(controls)
+            layout.add_widget(status)
 
         def save():
             value = piastres(amount.text)
@@ -533,11 +586,12 @@ class BudgetApp(App):
         fields = [("Type", kind), ("Description", note), ("Category", category),
                   ("Date (YYYY-MM-DD)", day), ("Amount in EGP", amount), ("Ownership", ownership)]
         self.form("Edit transaction" if row else "New transaction", fields, save,
-                  (lambda: self.ledger.delete(row["id"])) if row else None)
+                  (lambda: self.ledger.delete(row["id"])) if row else None,
+                  add_tools=voice_tools if platform == "android" and row is None else None)
 
     def budget_form(self):
-        category = Spinner(text="Food", values=CATEGORIES)
-        amount = TextInput(multiline=False, write_tab=False)
+        category = select(text="Food", values=CATEGORIES)
+        amount = input_field(multiline=False, write_tab=False)
         self.form("Monthly category budget", [("Category", category), ("Limit in EGP", amount)],
                   lambda: self.ledger.set_budget(self.month.strftime("%Y-%m"), category.text, piastres(amount.text)))
 

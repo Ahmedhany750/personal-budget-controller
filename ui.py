@@ -7,6 +7,8 @@ from kivy.metrics import dp
 from kivy.uix.behaviors import ButtonBehavior
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.label import Label
+from kivy.uix.spinner import Spinner, SpinnerOption
+from kivy.uix.textinput import TextInput
 from kivy.uix.widget import Widget
 
 LIGHT = dict(
@@ -33,6 +35,8 @@ ICONS = {
     "Insights": (((3, 3), (3, 13)), ((3, 3), (14, 3)), ((6, 7), (9, 10), (11, 8), (14, 13))),
     "income": (((8, 13), (8, 4)), ((4, 8), (8, 4), (12, 8))),
     "expense": (((8, 3), (8, 12)), ((4, 8), (8, 12), (12, 8))),
+    "voice": (((6, 7), (6, 12), (8, 14), (10, 12), (10, 7), (8, 5), (6, 7)),
+              ((3, 8), (3, 6), (6, 3), (10, 3), (13, 6), (13, 8)), ((8, 3), (8, 1))),
     "held": (((3, 8), (3, 3), (13, 3), (13, 8), (3, 8)), ((5, 8), (5, 11), (8, 14), (11, 11), (11, 8))),
 }
 
@@ -110,6 +114,45 @@ class Icon(Widget):
             for stroke in ICONS[self.name]:
                 points = [value for px, py in stroke for value in (x + px * scale, y + py * scale)]
                 Line(points=points, width=dp(1.15), cap="round", joint="round")
+
+
+def input_field(**kwargs):
+    field = TextInput(
+        background_normal="", background_active="", background_color=(0, 0, 0, 0),
+        foreground_color=palette["ink"], hint_text_color=palette["muted"],
+        cursor_color=palette["positive"], padding=(dp(12), dp(11)),
+        font_size=dp(15), **kwargs
+    )
+    shade = surface(field, palette["control"], 12)
+    field.bind(focus=lambda _, active: setattr(shade, "rgba", palette["surface"] if active else palette["control"]))
+    return field
+
+
+class SelectOption(SpinnerOption):
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        self.background_normal = self.background_down = ""
+        self.background_color = palette["surface"]
+        self.color = palette["ink"]
+        self.height = dp(45)
+
+
+def select(**kwargs):
+    widget = Spinner(
+        background_normal="", background_down="", background_color=(0, 0, 0, 0),
+        color=palette["ink"], option_cls=SelectOption, font_size=dp(14), **kwargs
+    )
+    surface(widget, palette["control"], 12)
+    return widget
+
+
+def voice_button(callback):
+    widget = Action(size_hint_y=None, height=dp(46), padding=(dp(10), 0), spacing=dp(8))
+    surface(widget, palette["control"], 12)
+    widget.add_widget(Icon("voice", palette["ink"], size_hint_x=None, width=dp(22)))
+    widget.add_widget(text("Speak transaction", 14, height=46, bold=True))
+    widget.bind(on_release=lambda *_: callback())
+    return widget
 
 
 def navigation(pages, current, on_page):

@@ -48,3 +48,7 @@ Android restricts READ_SMS. The APK installer must allowlist it before the app c
 Insights offers Day, Week, Month, and Year reports, with a cash-flow chart and CSV export for the selected period. Weeks begin Monday. CSV includes held funds and source metadata. Android uses the system save dialog. Windows shows the local export path.
 
 Mark funds you manage for someone else as Held for someone else. They remain in history and CSV while personal balance, monthly budgets, and reporting exclude them. The available-money estimate subtracts unspent budgets, outstanding bills outside those budgets, and the emergency savings gap. Suggestions are for general education.
+
+## Voice entry on Android
+
+In a new transaction, choose English, Egyptian Arabic, or French, then tap **Speak transaction**. Review the draft and complete any missing fields before saving. The app can infer direction, numeric EGP amounts, and supported dates from clear phrases. It uses Android's speech activity and requests offline recognition where available. The installed speech provider may process audio online. The app saves only the transaction fields you confirm.

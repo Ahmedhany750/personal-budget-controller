@@ -16,3 +16,5 @@
 - Eight unit tests passed. A Windows smoke test checked all four report periods, CSV export, theme switching, and held-money labels. Android testing remains open.
 - Version 0.5.0 redesigns the original interface using the supplied finance references. It adds a gradient balance card, line icons, faster transaction scanning, report period tabs, and a spending ring.
 - Eight tests passed. Windows visual smoke checks exercised Overview, Insights, History, Budgets, and the transaction editor at 390 × 844. The two desktop preview images use synthetic data.
+- Version 0.6.0 enables multisampling, updates form and filter styling in both themes, and adds draft voice entry for English, Egyptian Arabic and French.
+- Twelve unit tests passed. Windows editor smoke check passed, and previews were rendered at twice the original resolution. The Android speech activity still needs physical-device verification.
