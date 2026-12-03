@@ -200,3 +200,13 @@ Top spending category: {category}.|Catégorie la plus coûteuse : {category}.|أ
 SMS and notification permissions|Autorisations SMS et notifications|صلاحيات الرسايل والإشعارات
 New SMS import needs permission for background delivery.|L’importation des nouveaux SMS en arrière-plan exige une autorisation.|استيراد الرسايل الجديدة في الخلفية محتاج صلاحية.
 {goal} needs {remaining} more. Based on this ledger, the gap after estimated free money is {gap}.|Il manque {remaining} pour {goal}. Après prise en compte de l’argent disponible estimé, il manque {gap}.|هدف {goal} فاضله {remaining}. بعد الفلوس المتاحة تقديريًا، لسه ناقص {gap}.
+Feedback|Commentaires|اقتراحات وملاحظات
+Developer: {name}|Développeur : {name}|المطوّر: {name}
+Write feedback|Écrire un commentaire|اكتب ملاحظاتك
+To: {email}|À : {email}|إلى: {email}
+What would you like to share?|Que souhaitez-vous partager ?|تحب تقول إيه؟
+Your email app opens a draft for you to review and send.|Votre messagerie ouvre un brouillon à relire avant l’envoi.|برنامج الإيميل هيفتح مسودة تراجعها وتبعتها.
+Personal Budget Controller feedback|Commentaires sur Contrôleur du budget personnel|ملاحظات عن إدارة الميزانية الشخصية
+Enter your feedback first.|Saisissez d’abord votre commentaire.|اكتب ملاحظاتك الأول.
+No email app could open the draft.|Aucune application de messagerie n’a pu ouvrir le brouillon.|مفيش برنامج إيميل قدر يفتح المسودة.
+Open email draft|Ouvrir le brouillon|افتح مسودة الإيميل

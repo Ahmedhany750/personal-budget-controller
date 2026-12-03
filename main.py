@@ -32,6 +32,7 @@ from ui import (
 from voice_entry import LANGUAGES, dictate, parse_draft
 from security import PinGate, normalized_pin, valid_pin
 from planning import answer as answer_question
+from feedback import CONTACT_EMAIL, CONTACT_NAME, feedback_uri, open_email
 from locale_ui import LANGUAGE_NAMES, VOICE_DEFAULT, display, month_caption, normalized_amount, rtl, set_language, translate as tr
 
 CATEGORIES = ("Food", "Transport", "Housing", "Bills", "Health", "Shopping", "Salary", "Other")
@@ -228,6 +229,10 @@ class BudgetApp(App):
             security.add_widget(button("Manage PIN" if self.pin_gate.enabled() else "Set app PIN", self.pin_settings))
             if self.pin_gate.enabled():
                 security.add_widget(button("Lock now", self.lock_app, palette["control"], palette["ink"]))
+            contact = card(content)
+            contact.add_widget(text("Feedback", 19, bold=True))
+            contact.add_widget(text(tr("Developer: {name}", name=CONTACT_NAME), 14, palette["muted"]))
+            contact.add_widget(button("Write feedback", self.feedback_form))
             if platform == "android":
                 sms_label = "Disable SMS import" if self.sms_opt_in.exists() else "Enable SMS import"
                 content.add_widget(button(sms_label, self.toggle_sms))
@@ -271,6 +276,32 @@ class BudgetApp(App):
         if self.page == "Overview":
             root.add_widget(button("+ Add transaction", self.transaction_form))
         root.add_widget(navigation(("Overview", "History", "Budgets", "Insights"), self.page, self.switch))
+
+    def feedback_form(self):
+        panel = BoxLayout(orientation="vertical", padding=dp(12), spacing=dp(8))
+        panel.add_widget(text(tr("To: {email}", email=CONTACT_EMAIL), 12, palette["muted"], 35, wrap=True))
+        message = input_field(hint_text="What would you like to share?", multiline=True)
+        panel.add_widget(message)
+        status = text("Your email app opens a draft for you to review and send.",
+                      13, palette["muted"], 50, wrap=True)
+        panel.add_widget(status)
+        popup = self.dialog("Feedback", panel, size_hint=(.92, None), height=min(Window.height * .88, dp(400)))
+
+        def draft():
+            try:
+                uri = feedback_uri(message.text, tr("Personal Budget Controller feedback"))
+            except ValueError as error:
+                show_text(status, str(error))
+                return
+            try:
+                if open_email(uri, platform):
+                    return
+            except Exception:
+                pass
+            show_text(status, "No email app could open the draft.")
+
+        panel.add_widget(button("Open email draft", draft))
+        popup.open()
 
     def pin_input(self):
         return input_field(multiline=False, password=True, input_type="number",

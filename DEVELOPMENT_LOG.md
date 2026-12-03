@@ -25,3 +25,4 @@
 - The desktop smoke test verified PIN setup, masking, pause locking, incorrect-PIN handling, and restoring the editor after unlock. Android lifecycle behavior remains to be verified on-device.
 - Version 0.9.0 adds purchase and investment goals, an offline ledger question-and-answer screen, and Android event-triggered payment imports with generic notifications.
 - Eighteen Python tests passed. Desktop smoke verified a purchase goal, an affordability answer, and a ledger brief. The native receiver compiled against Android API 35 and passed synthetic parser checks. On-device SMS delivery and notification timing remain open.
+- Version 0.9.1 adds a localized Feedback screen that opens a user-reviewed email draft. Disabled Android app backup for the local financial ledger.

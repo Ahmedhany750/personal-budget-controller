@@ -70,3 +70,7 @@ Open Goals from Overview to add a purchase or investment goal. Record its target
 Money chat answers common questions directly from the local ledger in English, Egyptian Arabic, and French. Try a weekly brief, a category spending question, or whether the money you have recorded covers a named goal. It uses rule-based answers, and the session is kept in memory.
 
 Android can show a generic notification after recognized payment alerts are committed to the ledger. Enable SMS import and grant SMS and notification permissions. Android installer restrictions, device settings, and force-stopping can affect whether the background event is delivered. The timing and permission flow still need a physical Android test.
+
+## Feedback
+
+Open Overview → Feedback to write to developer Ahmed Hany. The app opens a draft in the system email app. Review and send it there. The draft includes only the feedback you enter.
