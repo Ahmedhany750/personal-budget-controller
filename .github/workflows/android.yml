@@ -22,7 +22,7 @@ jobs:
       - name: Install build tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y autoconf automake autopoint gettext libtool pkg-config zlib1g-dev libncurses-dev libtinfo6 cmake libffi-dev libssl-dev unzip zip
+          sudo apt-get install -y autoconf automake autopoint gettext libtool pkg-config zlib1g-dev libncurses-dev libtinfo6 cmake libffi-dev libltdl-dev libssl-dev unzip zip
           python -m pip install buildozer==1.6.0 setuptools cython==0.29.34 arabic-reshaper==3.0.0 python-bidi==0.4.2
       - name: Test application logic
         run: python -m unittest discover -s tests -v
@@ -39,7 +39,7 @@ jobs:
           yes | "$sdkmanager" --licenses >/dev/null
           set -o pipefail
           "$sdkmanager" 'platforms;android-35' 'build-tools;35.0.0' 'ndk;28.2.13676358'
-          sed -i "/^android.api =/a android.sdk_path = $ANDROID_HOME\nandroid.ndk_path = $ANDROID_HOME/ndk/28.2.13676358\nandroid.ndk = 28c" buildozer.spec
+          sed -i "/^android.api =/a android.sdk_path = $ANDROID_HOME\nandroid.ndk_path = $ANDROID_HOME/ndk/28.2.13676358\nandroid.ndk = 28c\nandroid.skip_update = True" buildozer.spec
       - name: Build debug APK
         run: buildozer -v android debug
       - uses: actions/upload-artifact@v4

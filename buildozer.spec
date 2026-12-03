@@ -6,7 +6,7 @@ source.dir = .
 source.include_exts = py,png,ttf,txt
 source.exclude_dirs = tests,.venv
 version = 0.9.0
-requirements = python3,kivy==2.3.1,sqlite3,pyjnius,arabic-reshaper==3.0.0,python-bidi==0.4.2,six
+requirements = python3==3.12.10,hostpython3==3.12.10,kivy==2.3.1,sqlite3,pyjnius,arabic-reshaper==3.0.0,python-bidi==0.4.2,six
 icon.filename = %(source.dir)s/icon.png
 orientation = portrait
 fullscreen = 0
