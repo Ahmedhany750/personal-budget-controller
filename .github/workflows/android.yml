@@ -49,6 +49,8 @@ jobs:
           fi
           sed -i "/^android.api =/a android.sdk_path = $ANDROID_HOME\nandroid.ndk_path = $ndk\nandroid.ndk = $ndk_version\nandroid.skip_update = True" buildozer.spec
       - name: Build debug APK
+        env:
+          PIP_CONSTRAINT: ${{ github.workspace }}/requirements.txt
         run: buildozer -v android debug
       - uses: actions/upload-artifact@v4
         with:
