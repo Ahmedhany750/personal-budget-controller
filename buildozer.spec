@@ -5,7 +5,7 @@ package.domain = org.pbc
 source.dir = .
 source.include_exts = py,png,ttf,txt
 source.exclude_dirs = tests,.venv,android
-version = 0.9.1
+version = 0.9.2
 requirements = python3==3.12.10,hostpython3==3.12.10,kivy==2.3.1,sqlite3,pyjnius,arabic-reshaper==3.0.0,python-bidi==0.4.2,six
 icon.filename = %(source.dir)s/icon.png
 orientation = portrait

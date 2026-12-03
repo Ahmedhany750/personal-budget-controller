@@ -48,6 +48,13 @@ jobs:
             chmod +x "$ANDROID_HOME/tools/bin/sdkmanager"
           fi
           sed -i "/^android.api =/a android.sdk_path = $ANDROID_HOME\nandroid.ndk_path = $ndk\nandroid.ndk = $ndk_version\nandroid.skip_update = True" buildozer.spec
+      - name: Prepare Python Android runtime
+        run: |
+          runtime="$RUNNER_TEMP/python-for-android"
+          git clone --quiet https://github.com/kivy/python-for-android.git "$runtime"
+          git -C "$runtime" checkout --quiet 58d21141f17c889bf8585f5665921d72028f8831
+          python android/prepare_runtime.py "$runtime"
+          sed -i "/^p4a.hook =/a p4a.source_dir = $runtime" buildozer.spec
       - name: Build debug APK
         env:
           PIP_CONSTRAINT: ${{ github.workspace }}/requirements.txt
