@@ -30,6 +30,11 @@ jobs:
         shell: bash
         run: |
           sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [[ ! -e "$ANDROID_HOME/tools/bin/sdkmanager" ]]; then
+            mkdir -p "$ANDROID_HOME/tools/bin"
+            ln -s "$sdkmanager" "$ANDROID_HOME/tools/bin/sdkmanager"
+          fi
+          "$ANDROID_HOME/tools/bin/sdkmanager" --version
           set +o pipefail
           yes | "$sdkmanager" --licenses >/dev/null
           set -o pipefail
